@@ -1,0 +1,6 @@
+# Archivos que genera Python
+__pycache__/
+*.pyc
+
+# Ejecutable empaquetado (se vuelve a crear con: python3 build_pyz.py)
+dist/

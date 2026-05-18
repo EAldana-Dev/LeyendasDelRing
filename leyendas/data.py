@@ -1,0 +1,110 @@
+"""Datos del juego: boxeadores, golpes, juego de pies, estilos de la CPU y dificultades.
+"""
+
+
+class Boxer:
+    def __init__(self, **kw):
+        self.beard = None
+        self.mustache = False
+        self.socks = None
+        self.__dict__.update(kw)
+
+
+BOXERS = [
+    Boxer(name="Muhammad Ali", short="ALI", nick="The Greatest", country="EE.UU.", style="estilista",
+          height=1.91, reach=1.08, bulk=1.00, speed=10, power=8, chin=9, stamina=9, defense=9,
+          skin=0x6B4228, hair="short", hair_c=0x17100C,
+          trunks=0xF0F0F0, stripe=0x161616, gloves=0xC0201E, shoes=0xF2F2F2, socks=0xF2F2F2,
+          desc="Flota como mariposa, pica como abeja. Pies rapidísimos y jab letal."),
+    Boxer(name="Mike Tyson", short="TYSON", nick="Iron Mike", country="EE.UU.", style="fajador",
+          height=1.78, reach=0.95, bulk=1.17, speed=9, power=10, chin=8, stamina=7, defense=8,
+          skin=0x4E3020, hair="buzz", hair_c=0x120C09,
+          trunks=0x151515, stripe=0x3A3A3A, gloves=0x9A1212, shoes=0x151515,
+          desc="Peek-a-boo, ganchos y uppercuts devastadores. Letal en distancia corta."),
+    Boxer(name="Julio César Chávez", short="CHÁVEZ", nick="El César del Boxeo", country="México", style="presionador",
+          height=1.71, reach=0.97, bulk=1.03, speed=7, power=8, chin=10, stamina=10, defense=7,
+          skin=0xA86F48, hair="short", hair_c=0x120D0A, mustache=True,
+          trunks=0xC41E1E, stripe=0x1B8A3C, gloves=0xEDEDED, shoes=0xF0F0F0, socks=0xF0F0F0,
+          desc="Presión constante y el mejor gancho al hígado de la historia."),
+    Boxer(name="Saúl 'Canelo' Álvarez", short="CANELO", nick="Canelo", country="México", style="contragolpeador",
+          height=1.73, reach=0.98, bulk=1.12, speed=8, power=9, chin=10, stamina=8, defense=9,
+          skin=0xE6B591, hair="short", hair_c=0xB4471C, beard=0xA13F18,
+          trunks=0x1B6B3A, stripe=0xE8C547, gloves=0xB8181E, shoes=0xF0F0F0, socks=0xF0F0F0,
+          desc="Contragolpe quirúrgico, cintura de seda y castigo brutal al cuerpo."),
+    Boxer(name="Floyd Mayweather Jr.", short="MAYWEATHER", nick="Money", country="EE.UU.", style="defensivo",
+          height=1.73, reach=1.00, bulk=0.95, speed=10, power=6, chin=9, stamina=9, defense=10,
+          skin=0x4A2E1E, hair="bald", hair_c=0x111111,
+          trunks=0xD4A72C, stripe=0x101010, gloves=0xA01010, shoes=0x151515,
+          desc="Defensa con el hombro, reflejos imposibles y contragolpe preciso."),
+    Boxer(name="Manny Pacquiao", short="PACQUIAO", nick="Pac-Man", country="Filipinas", style="presionador",
+          height=1.66, reach=0.95, bulk=0.92, speed=10, power=8, chin=8, stamina=10, defense=7,
+          skin=0xB07848, hair="short", hair_c=0x0F0B09,
+          trunks=0x1D3F9C, stripe=0xD01C1C, gloves=0xD01C1C, shoes=0xF5F5F5,
+          desc="Velocidad de manos explosiva y combinaciones desde ángulos imposibles."),
+    Boxer(name="Tyson Fury", short="FURY", nick="The Gypsy King", country="Reino Unido", style="estilista",
+          height=2.06, reach=1.12, bulk=1.18, speed=7, power=9, chin=10, stamina=8, defense=8,
+          skin=0xF0C8A8, hair="short", hair_c=0x3D2A1C, beard=0x4A3322,
+          trunks=0x5B2A86, stripe=0xD8D8D8, gloves=0xE6E6E6, shoes=0x151515,
+          desc="Un gigante con pies ligeros. Jab largo y se levanta de cualquier caída."),
+    Boxer(name="Oleksandr Usyk", short="USYK", nick="The Cat", country="Ucrania", style="contragolpeador",
+          height=1.91, reach=1.04, bulk=1.04, speed=9, power=8, chin=9, stamina=10, defense=9,
+          skin=0xEFCAA8, hair="topknot", hair_c=0x5C4630,
+          trunks=0x1F5BD0, stripe=0xFFD400, gloves=0xF5D000, shoes=0xF5F5F5,
+          desc="Ritmo, ángulos y volumen. Imposible de leer durante 12 rounds."),
+    Boxer(name="Juan Manuel Márquez", short="MÁRQUEZ", nick="Dinamita", country="México", style="contragolpeador",
+          height=1.70, reach=0.96, bulk=0.97, speed=8, power=8, chin=9, stamina=9, defense=8,
+          skin=0xB27A50, hair="short", hair_c=0x100C0A,
+          trunks=0x141414, stripe=0x1B8A3C, gloves=0xC41E1E, shoes=0x151515,
+          desc="Maestro del contragolpe. Lee al rival y castiga cada error."),
+]
+
+PUNCHES = {
+    'jab':   dict(name='Jab', arm='lead', target='head', cone=0.40, s=0.10, a=0.06, r=0.17, dmg=4.2,
+                  cost=2.6, base=0.12, k=0.60, power=False),
+    'cross': dict(name='Recto', arm='rear', target='head', cone=0.40, s=0.17, a=0.07, r=0.25, dmg=8.6,
+                  cost=5.6, base=0.12, k=0.64, power=True),
+    'hook':  dict(name='Gancho', arm='lead', target='head', cone=0.70, s=0.20, a=0.08, r=0.28, dmg=10.5,
+                  cost=7.0, base=0.14, k=0.42, power=True),
+    'upper': dict(name='Uppercut', arm='rear', target='head', cone=0.50, s=0.23, a=0.08, r=0.32, dmg=12.5,
+                  cost=8.6, base=0.12, k=0.40, power=True),
+    'body':  dict(name='Gancho al cuerpo', arm='lead', target='body', cone=0.62, s=0.18, a=0.08, r=0.27, dmg=8.2,
+                  cost=6.0, base=0.10, k=0.46, power=True),
+}
+
+# Juego de pies: dx = avance hacia el rival (m); deg = giro alrededor del rival
+# (grados, limitado a 'arc' metros de recorrido). angle: abre ángulo (el golpe
+# siguiente alcanza aunque no estés alineado y atraviesa la guardia); lost: el
+# rival queda desorientado y tarda en voltear hacia ti.
+FOOTWORK = {
+    'pivot':    dict(name='Pivote', key='Q', dur=0.30, dx=0.04, deg=55, arc=0.80, cost=5.0, angle=1, lost=0.70),
+    'dpivot':   dict(name='Pivote dinámico', key='E', dur=0.40, dx=0.28, deg=70, arc=1.00, cost=8.0, angle=2, lost=0.90),
+    'feint':    dict(name='Finta', key='F', dur=0.24, dx=0.0, dz=0.0, cost=2.5),
+    'stepin':   dict(name='Entrada', key='R', dur=0.20, dx=0.38, dz=0.0, cost=3.5),
+    'stepback': dict(name='Salida', key='C', dur=0.22, dx=-0.42, dz=0.0, cost=3.5),
+}
+FOOT_KEYS = (('q', 'pivot'), ('e', 'dpivot'), ('f', 'feint'), ('r', 'stepin'), ('c', 'stepback'))
+
+STYLES = {
+    'estilista': dict(label='Estilista', fwp=0.35, feet={'pivot': 3, 'feint': 2, 'dpivot': 1, 'stepin': 1.5, 'stepback': 2}, dist=0.88, aggr=0.50, combo=(1, 3), guard=0.45, slip=0.55,
+                      counter=0.45, circle=0.55,
+                      mix={'jab': 5.0, 'cross': 3.0, 'hook': 1.4, 'upper': 0.7, 'body': 1.2}),
+    'fajador': dict(label='Fajador / pegador', fwp=0.4, feet={'feint': 3, 'stepin': 2.5, 'dpivot': 2, 'pivot': 1, 'stepback': 0.5}, dist=0.66, aggr=0.70, combo=(1, 3), guard=0.65, slip=0.60,
+                    counter=0.50, circle=0.2,
+                    mix={'jab': 1.8, 'cross': 2.5, 'hook': 3.5, 'upper': 3.0, 'body': 2.2}),
+    'presionador': dict(label='Presionador', fwp=0.3, feet={'stepin': 3, 'feint': 1.5, 'pivot': 1, 'stepback': 0.3}, dist=0.64, aggr=0.78, combo=(2, 4), guard=0.55, slip=0.30,
+                        counter=0.30, circle=0.12,
+                        mix={'jab': 2.4, 'cross': 2.4, 'hook': 3.0, 'upper': 1.4, 'body': 3.6}),
+    'contragolpeador': dict(label='Contragolpeador', fwp=0.3, feet={'feint': 2, 'pivot': 2.5, 'dpivot': 1, 'stepback': 2.5}, dist=0.80, aggr=0.42, combo=(1, 3), guard=0.65,
+                            slip=0.65, counter=0.75, circle=0.35,
+                            mix={'jab': 3.0, 'cross': 3.4, 'hook': 2.6, 'upper': 1.6, 'body': 1.8}),
+    'defensivo': dict(label='Defensivo', fwp=0.3, feet={'pivot': 3, 'feint': 1.5, 'stepback': 3}, dist=0.90, aggr=0.36, combo=(1, 2), guard=0.80, slip=0.75,
+                      counter=0.70, circle=0.5,
+                      mix={'jab': 4.5, 'cross': 3.4, 'hook': 1.2, 'upper': 0.8, 'body': 1.0}),
+}
+
+DIFFICULTIES = [
+    ('Fácil', dict(react=0.15, think=0.30, aggr=0.65, dmg=0.85, read=0.25)),
+    ('Normal', dict(react=0.35, think=0.20, aggr=0.90, dmg=1.00, read=0.55)),
+    ('Difícil', dict(react=0.55, think=0.14, aggr=1.05, dmg=1.10, read=0.80)),
+    ('Leyenda', dict(react=0.72, think=0.10, aggr=1.20, dmg=1.20, read=1.00)),
+]

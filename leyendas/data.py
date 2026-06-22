@@ -69,6 +69,12 @@ PUNCHES = {
                   cost=8.6, base=0.12, k=0.40, power=True),
     'body':  dict(name='Gancho al cuerpo', arm='lead', target='body', cone=0.62, s=0.18, a=0.08, r=0.27, dmg=8.2,
                   cost=6.0, base=0.10, k=0.46, power=True),
+    'bjab':  dict(name='Jab al cuerpo', arm='lead', target='body', cone=0.40, s=0.11, a=0.06, r=0.19, dmg=4.0,
+                  cost=2.8, base=0.10, k=0.56, power=False),
+    'bcross': dict(name='Recto al cuerpo', arm='rear', target='body', cone=0.42, s=0.18, a=0.07, r=0.26, dmg=8.0,
+                   cost=5.8, base=0.10, k=0.60, power=True),
+    'bupper': dict(name='Uppercut al cuerpo', arm='rear', target='body', cone=0.50, s=0.22, a=0.08, r=0.30, dmg=9.4,
+                   cost=7.4, base=0.10, k=0.38, power=True),
 }
 
 # Juego de pies: dx = avance hacia el rival (m); deg = giro alrededor del rival
@@ -82,24 +88,28 @@ FOOTWORK = {
     'stepin':   dict(name='Entrada', key='R', dur=0.20, dx=0.38, dz=0.0, cost=3.5),
     'stepback': dict(name='Salida', key='C', dur=0.22, dx=-0.42, dz=0.0, cost=3.5),
 }
-FOOT_KEYS = (('q', 'pivot'), ('e', 'dpivot'), ('f', 'feint'), ('r', 'stepin'), ('c', 'stepback'))
 
 STYLES = {
-    'estilista': dict(label='Estilista', fwp=0.35, feet={'pivot': 3, 'feint': 2, 'dpivot': 1, 'stepin': 1.5, 'stepback': 2}, dist=0.88, aggr=0.50, combo=(1, 3), guard=0.45, slip=0.55,
+    'estilista': dict(dirty=0.03, clinch=0.8, label='Estilista', fwp=0.35, feet={'pivot': 3, 'feint': 2, 'dpivot': 1, 'stepin': 1.5, 'stepback': 2}, dist=0.88, aggr=0.50, combo=(1, 3), guard=0.45, slip=0.55,
                       counter=0.45, circle=0.55,
-                      mix={'jab': 5.0, 'cross': 3.0, 'hook': 1.4, 'upper': 0.7, 'body': 1.2}),
-    'fajador': dict(label='Fajador / pegador', fwp=0.4, feet={'feint': 3, 'stepin': 2.5, 'dpivot': 2, 'pivot': 1, 'stepback': 0.5}, dist=0.66, aggr=0.70, combo=(1, 3), guard=0.65, slip=0.60,
+                      mix={'jab': 5.0, 'cross': 3.0, 'hook': 1.4, 'upper': 0.7, 'body': 1.2,
+                          'bjab': 1.2, 'bcross': 0.8, 'bupper': 0.2}),
+    'fajador': dict(dirty=0.1, clinch=1.0, label='Fajador / pegador', fwp=0.4, feet={'feint': 3, 'stepin': 2.5, 'dpivot': 2, 'pivot': 1, 'stepback': 0.5}, dist=0.66, aggr=0.70, combo=(1, 3), guard=0.65, slip=0.60,
                     counter=0.50, circle=0.2,
-                    mix={'jab': 1.8, 'cross': 2.5, 'hook': 3.5, 'upper': 3.0, 'body': 2.2}),
-    'presionador': dict(label='Presionador', fwp=0.3, feet={'stepin': 3, 'feint': 1.5, 'pivot': 1, 'stepback': 0.3}, dist=0.64, aggr=0.78, combo=(2, 4), guard=0.55, slip=0.30,
+                    mix={'jab': 1.8, 'cross': 2.5, 'hook': 3.5, 'upper': 3.0, 'body': 2.2,
+                          'bjab': 0.6, 'bcross': 1.2, 'bupper': 1.6}),
+    'presionador': dict(dirty=0.08, clinch=1.2, label='Presionador', fwp=0.3, feet={'stepin': 3, 'feint': 1.5, 'pivot': 1, 'stepback': 0.3}, dist=0.64, aggr=0.78, combo=(2, 4), guard=0.55, slip=0.30,
                         counter=0.30, circle=0.12,
-                        mix={'jab': 2.4, 'cross': 2.4, 'hook': 3.0, 'upper': 1.4, 'body': 3.6}),
-    'contragolpeador': dict(label='Contragolpeador', fwp=0.3, feet={'feint': 2, 'pivot': 2.5, 'dpivot': 1, 'stepback': 2.5}, dist=0.80, aggr=0.42, combo=(1, 3), guard=0.65,
+                        mix={'jab': 2.4, 'cross': 2.4, 'hook': 3.0, 'upper': 1.4, 'body': 3.6,
+                          'bjab': 1.0, 'bcross': 1.6, 'bupper': 1.2}),
+    'contragolpeador': dict(dirty=0.04, clinch=0.9, label='Contragolpeador', fwp=0.3, feet={'feint': 2, 'pivot': 2.5, 'dpivot': 1, 'stepback': 2.5}, dist=0.80, aggr=0.42, combo=(1, 3), guard=0.65,
                             slip=0.65, counter=0.75, circle=0.35,
-                            mix={'jab': 3.0, 'cross': 3.4, 'hook': 2.6, 'upper': 1.6, 'body': 1.8}),
-    'defensivo': dict(label='Defensivo', fwp=0.3, feet={'pivot': 3, 'feint': 1.5, 'stepback': 3}, dist=0.90, aggr=0.36, combo=(1, 2), guard=0.80, slip=0.75,
+                            mix={'jab': 3.0, 'cross': 3.4, 'hook': 2.6, 'upper': 1.6, 'body': 1.8,
+                          'bjab': 0.8, 'bcross': 1.4, 'bupper': 0.8}),
+    'defensivo': dict(dirty=0.02, clinch=1.4, label='Defensivo', fwp=0.3, feet={'pivot': 3, 'feint': 1.5, 'stepback': 3}, dist=0.90, aggr=0.36, combo=(1, 2), guard=0.80, slip=0.75,
                       counter=0.70, circle=0.5,
-                      mix={'jab': 4.5, 'cross': 3.4, 'hook': 1.2, 'upper': 0.8, 'body': 1.0}),
+                      mix={'jab': 4.5, 'cross': 3.4, 'hook': 1.2, 'upper': 0.8, 'body': 1.0,
+                          'bjab': 1.6, 'bcross': 1.0, 'bupper': 0.3}),
 }
 
 DIFFICULTIES = [
@@ -107,4 +117,13 @@ DIFFICULTIES = [
     ('Normal', dict(react=0.35, think=0.20, aggr=0.90, dmg=1.00, read=0.55)),
     ('Difícil', dict(react=0.55, think=0.14, aggr=1.05, dmg=1.10, read=0.80)),
     ('Leyenda', dict(react=0.72, think=0.10, aggr=1.20, dmg=1.20, read=1.00)),
+]
+
+FOOT_KEYS = (('q', 'pivot'), ('e', 'dpivot'), ('f', 'feint'), ('r', 'stepin'), ('c', 'stepback'))
+
+# Modos del entrenamiento: (nombre, descripción)
+SPAR_MODES = [
+    ("Costal", "no se mueve ni pega: practica combinaciones, alcance y ángulos"),
+    ("Sparring defensivo", "se mueve y se cubre, pero nunca te pega"),
+    ("Sparring activo", "tira jabs y rectos despacio: practica esquivar y contragolpear"),
 ]

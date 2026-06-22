@@ -39,6 +39,15 @@ SIT_POSE = {'hp': (-0.05, 0.55), 'wa': (-0.04, 0.66), 'sh': (-0.03, 1.07), 'hd':
             'lk': (0.42, 0.53, -0.20), 'lf': (0.46, 0.0, -0.25), 'rk': (0.42, 0.53, 0.20), 'rf': (0.46, 0.0, 0.25)}
 WIN_POSE = {'lg': (0.16, 2.10, -0.34), 'le': (0.18, 1.78, -0.30), 'rg': (-0.06, 2.12, 0.34),
             're': (-0.08, 1.80, 0.30), 'hd': (0.06, 1.66)}
+# amarre: el que amarra abraza por encima de los brazos; el amarrado queda con los brazos atrapados
+CLINCH_POSE = {'lg': (0.40, 1.36, 0.16), 'le': (0.26, 1.30, -0.12), 'rg': (0.38, 1.42, -0.18),
+               're': (0.22, 1.32, 0.18), 'hd': (0.20, 1.55)}
+HELD_POSE = {'lg': (0.30, 1.20, 0.06), 'le': (0.14, 1.16, -0.18), 'rg': (0.28, 1.18, -0.06),
+             're': (0.12, 1.14, 0.18), 'hd': (0.17, 1.56)}
+LUNGE_POSE = {'lg': (0.46, 1.40, -0.24), 'le': (0.26, 1.32, -0.26), 'rg': (0.46, 1.40, 0.24),
+              're': (0.26, 1.32, 0.26)}
+HURT_POSE = {'lg': (0.18, 0.98, -0.08), 'le': (0.10, 1.12, -0.20), 'rg': (0.16, 0.96, 0.08),
+             're': (0.08, 1.10, 0.20)}
 
 
 def apply_pose(P, target, t):
@@ -78,6 +87,16 @@ def punch_shape(kind, R):
     if kind == 'upper':
         return ({'rg': (b + k * R, 1.68, 0.02), 're': (0.12 + 0.16 * R, 1.36, 0.11)}, (0.07, 0.02),
                 {'rg': (0.14, 1.06, 0.15), 're': (0.0, 1.16, 0.22)}, (0.02, -0.12), 0.08)
+    if kind == 'bjab':
+        return ({'lg': (b + k * R, 1.10, -0.02), 'le': (0.14 + 0.30 * R, 1.20, -0.14)},
+                (0.08, -0.14), None, (0, 0), 0.12)
+    if kind == 'bcross':
+        return ({'rg': (b + k * R, 1.10, 0.0), 're': (0.12 + 0.32 * R, 1.20, 0.10),
+                 'rs': (0.04, 1.42, 0.09), 'ls': (0.02, 1.40, -0.17)},
+                (0.12, -0.16), None, (0, 0), 0.14)
+    if kind == 'bupper':
+        return ({'rg': (b + k * R, 1.24, 0.02), 're': (0.10 + 0.14 * R, 1.02, 0.12)}, (0.07, -0.08),
+                {'rg': (0.12, 0.92, 0.15), 're': (-0.02, 1.02, 0.22)}, (0.02, -0.16), 0.14)
     return ({'lg': (b + k * R, 1.12, 0.02), 'le': (0.14 + 0.20 * R, 1.24, -0.24)}, (0.08, -0.16),
             {'lg': (0.20, 1.30, -0.28), 'le': (0.08, 1.18, -0.28)}, (0.0, -0.06), 0.10)
 
@@ -160,6 +179,21 @@ def fighter_pose(f):
     elif st == 'block':
         k = max(0.0, 1 - f.st / f.sdur) if f.sdur > 0 else 0.0
         shift(P, UPPER, -0.05 * k, 0)
+    elif st == 'clinch':
+        held = getattr(f, 'clinch_role', 'holder') == 'held'
+        apply_pose(P, HELD_POSE if held else CLINCH_POSE, min(1.0, f.st * 6))
+        shift(P, UPPER, 0.05, -0.04 - 0.01 * math.sin(f.anim * 4))
+    elif st == 'clinch_miss':
+        p = min(1.0, f.st / f.sdur) if f.sdur > 0 else 1.0
+        k = math.sin(math.pi * p)
+        apply_pose(P, LUNGE_POSE, k)
+        shift(P, UPPER + ('wa',), 0.08 * k, -0.04 * k)
+    elif st == 'hurt':
+        k = min(1.0, f.st * 5)
+        apply_pose(P, HURT_POSE, k)
+        shift(P, UPPER, 0.10 * k, -0.18 * k)
+        shift(P, ('wa', 'hp'), 0.04 * k, -0.06 * k)
+        shift(P, ('lk', 'rk'), 0.05 * k, -0.05 * k)
     elif st == 'stagger':
         w = math.sin(f.st * 10)
         shift(P, UPPER, 0.07 * w - 0.04, -0.08, 0.05 * math.cos(f.st * 7))
@@ -282,8 +316,7 @@ def draw_fighter(cv, f, sx, sy, ppm):
     oy = lh - 7.0 - 2 * DEPTH_K * sc
     L = Surface(lw, lh, -1)
     X, s = fighter_xf(f, sx, sy, ppm, rot, lift, ox, oy)
-    ca, sa = math.cos(f.ang), math.sin(f.ang)
-    face_cam = sa          # 1 = de frente a la cámara, -1 = de espaldas, 0 = de perfil
+    face_cam = math.sin(f.ang)          # 1 = de frente a la cámara, -1 = de espaldas, 0 = de perfil
 
     def J(k, df=0.0, du=0.0, ds=0.0):
         x, y, sd = P[k]
@@ -482,6 +515,21 @@ def draw_fighter(cv, f, sx, sy, ppm):
                     L.put(e[0], e[1], 0x2A1010 if knocked else 0x0E0A08)
                 br = J('hd', 0.087, 0.048, sg * 0.04)
                 L.put(br[0], br[1], shade(prof.hair_c if hs != 'bald' else face, 0.6))
+        cut = getattr(f, 'cut', None)
+        if cut:
+            bleeding = getattr(f, 'bleeding', (False, False))
+            for i, sg in enumerate((-1, 1)):
+                if cut[i] <= 0:
+                    continue
+                c0, ok = vis(0.092, 0.05, sg * 0.05, -0.01)
+                if not ok:
+                    continue
+                red = mix(0x8A0A14, 0xE0182A, clamp(cut[i] / 60, 0, 1))
+                L.put(c0[0], c0[1], red)
+                if bleeding[i]:
+                    # hilo de sangre que baja por la mejilla
+                    c1 = J('hd', 0.105, -0.03 - 0.05 * clamp(cut[i] / 80, 0, 1), sg * 0.055)
+                    L.capsule(c0[0], c0[1], c1[0], c1[1], R(0.011), shade(red, 0.85))
         nose = J('hd', 0.118, -0.005)
         L.put(nose[0], nose[1], shade(face, 0.82) if face_cam > 0.6 else face)
         if f.state == 'hit' and f.hit_kind == 'head':

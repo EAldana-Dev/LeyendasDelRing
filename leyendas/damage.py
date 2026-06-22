@@ -3,7 +3,7 @@
 
 import time
 
-from .config import EYE_DOCTOR, EYE_FULL, EYE_START, LIVER_FULL
+from .config import CUT_DOCTOR, EYE_DOCTOR, EYE_FULL, EYE_START, LIVER_FULL
 from .util import clamp, mix, shade
 
 
@@ -13,6 +13,22 @@ def eye_swell(f, side):
     if not e:
         return 0.0
     return clamp((e[0 if side < 0 else 1] - EYE_START) / (EYE_FULL - EYE_START), 0, 1)
+
+
+def blood_vis(f, side):
+    """Cuánto le tapa la vista la sangre de un corte abierto en esa ceja (0..1)."""
+    cut = getattr(f, 'cut', None)
+    if not cut:
+        return 0.0
+    i = 0 if side < 0 else 1
+    if not f.bleeding[i]:
+        return 0.0
+    return 0.15 + 0.6 * clamp(cut[i] / CUT_DOCTOR, 0, 1)
+
+
+def blind(f, side):
+    """Qué tan poco ve por ese lado (ojo hinchado o sangre): 0 ve bien, 1 no ve nada."""
+    return max(eye_swell(f, side), blood_vis(f, side))
 
 
 def traffic(lvl):
@@ -29,7 +45,9 @@ def damage_levels(f):
                 eye_r=clamp(f.eye[1] / EYE_DOCTOR, 0, 1),
                 chest=clamp((100 - f.max_stamina) / 50.0, 0, 1),        # el aire que ya no recupera
                 liver=clamp(f.liver / LIVER_FULL, 0, 1),
-                ribs=clamp(f.ribs / (LIVER_FULL * 1.3), 0, 1))
+                ribs=clamp(f.ribs / (LIVER_FULL * 1.3), 0, 1),
+                cut_l=clamp(f.cut[0] / CUT_DOCTOR, 0, 1) if hasattr(f, 'cut') else 0.0,
+                cut_r=clamp(f.cut[1] / CUT_DOCTOR, 0, 1) if hasattr(f, 'cut') else 0.0)
 
 
 def draw_doll(cv, x0, y0, f, k=1.0):
@@ -72,4 +90,9 @@ def draw_doll(cv, x0, y0, f, k=1.0):
         cv.ellipse(ex, y0 + 6 * k, 1.5 * k, 1.1 * k, ec)
         cv.rect(ex - 1.5 * k, y0 + 6 * k - 1.1 * k - 1, ex + 1.5 * k, y0 + 6 * k - 1.1 * k, 0x202028)
         cv.put(ex, y0 + 6 * k, 0x101010 if lv[key] < 0.85 else shade(ec, 0.5))
+        cl = lv['cut_' + key[-1]]
+        if cl > 0:
+            # corte en la ceja: rayita roja encima del ojo (parpadea cerca del médico)
+            cc = 0xC8102E if cl < 0.7 else col(max(0.9, cl))
+            cv.rect(ex - 1.8 * k, y0 + 3.6 * k, ex + 1.8 * k, y0 + 3.6 * k + max(1.0, 0.8 * k), cc)
     return w, h

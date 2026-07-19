@@ -1,6 +1,7 @@
 """El ring y el público (fondo pre-dibujado y proyección 2.5D), y el fondo de los menús.
 """
 
+import math
 import random
 
 from .config import C_GOLD, DEPTH_K, RING_D, RING_W
@@ -27,6 +28,7 @@ class Arena:
         self.bg = Surface(W, H, 0)
         self.front = []
         self.crowd_top = 4
+        self.crowd = []          # (x, y, piel, camisa) de la gente que se ve detrás del ring
         self._build()
 
     def proj(self, x, z):
@@ -57,6 +59,7 @@ class Arena:
                 shirt = shade(rnd.choice(CROWD_SHIRT), k * 0.8)
                 cv.rect(x - 1, y + 1, x + 2, y + 3, shirt)
                 cv.put(x, y, sk)
+                self.crowd.append((x, y, sk, shirt))
                 if rnd.random() < 0.5:
                     cv.put(x + 1, y, sk)
                 x += rnd.randint(3, 5)
@@ -64,6 +67,8 @@ class Arena:
 
         Lx, Rx, Fz, Nz = -0.30, RING_W + 0.30, -0.25, RING_D + 0.25
         yf = self.proj(0, Fz)[1]
+        # sólo la gente por encima de la cuerda de arriba (lo demás lo tapan el ring y las cuerdas)
+        self.crowd = [c for c in self.crowd if c[1] + 3 < yf - 1.25 * self.ppm * self.far_k]
         yn = self.proj(0, Nz)[1]
         # apron (faldón del ring)
         axl = self.proj(Lx - 0.1, Nz)[0]
@@ -121,6 +126,23 @@ class Arena:
         # textos del faldón
         if H - yn >= 7:
             big_text(cv, "LEYENDAS DEL RING", self.cx, yn + 2, 1, C_GOLD)
+
+    def draw_crowd(self, cv, excite, t):
+        """El público se levanta, salta y alza los brazos según la emoción (0..1)."""
+        if excite < 0.05 or not self.crowd:
+            return
+        thr = int(1000 * min(1.0, excite * 1.1))
+        arms = excite > 0.45
+        for i, (x, y, sk, shirt) in enumerate(self.crowd):
+            if (i * 2654435761) % 1000 >= thr:
+                continue
+            up = 1 if math.sin(t * 11 + i * 1.7) > 0 else 0
+            skb = shade(sk, 1.25)
+            cv.rect(x - 1, y + 1 - up, x + 2, y + 3 - up, shade(shirt, 1.2))
+            cv.put(x, y - up, skb)
+            if arms:
+                cv.put(x - 1, y - 1 - up, skb)
+                cv.put(x + 2, y - 1 - up, skb)
 
     def draw_front(self, cv):
         px = cv.px

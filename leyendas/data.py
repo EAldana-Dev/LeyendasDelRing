@@ -119,8 +119,6 @@ DIFFICULTIES = [
     ('Leyenda', dict(react=0.72, think=0.10, aggr=1.20, dmg=1.20, read=1.00)),
 ]
 
-FOOT_KEYS = (('q', 'pivot'), ('e', 'dpivot'), ('f', 'feint'), ('r', 'stepin'), ('c', 'stepback'))
-
 # Modos del entrenamiento: (nombre, descripción)
 SPAR_MODES = [
     ("Costal", "no se mueve ni pega: practica combinaciones, alcance y ángulos"),

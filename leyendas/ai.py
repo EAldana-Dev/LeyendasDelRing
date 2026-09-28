@@ -6,7 +6,7 @@ import random
 
 from .config import RING_D, RING_W
 from .data import FOOTWORK, PUNCHES, STYLES
-from .damage import eye_swell
+from .damage import blind
 
 
 def weighted_choice(opts, weights):
@@ -42,6 +42,8 @@ class AI:
         self.last_fid = op.fw_id
         self.reads = 0
         self.reads_round = 0
+        self.frozen = False          # entrenamiento: costal, no hace nada
+        self.allowed = None          # golpes permitidos (None = todos)
 
     def observe(self):
         """Registra la acción nueva del rival; devuelve (acción, confianza si la vi venir)."""
@@ -120,12 +122,30 @@ class AI:
             f.guard_on = True
             self.guard_hold = 0.55
 
+    def may_punch(self, k):
+        """¿Puede tirar este golpe ahora? (entrenamiento y break del réferi)"""
+        if self.allowed is not None and k not in self.allowed:
+            return False
+        m = self.f.match
+        if m is not None and getattr(m, 'break_t', 0) > 0 and random.random() > self.s['dirty']:
+            return False                   # respeta el break... casi siempre
+        return True
+
     def update(self, dt):
         f, o, s, d = self.f, self.o, self.s, self.d
-        if f.state in ('down', 'rise', 'ko', 'win', 'lose'):
+        if self.frozen:
+            f.mx = f.mz = 0
+            f.guard_on = False
+            self.plan = []
+            return
+        if f.state in ('down', 'rise', 'ko', 'win', 'lose', 'clinch', 'hurt'):
             f.mx = f.mz = 0
             self.plan = []
             return
+        m = f.match
+        if (m is not None and hasattr(m, 'sw_available') and f.health < 20 and m.sw_available(f)
+                and random.random() < dt * 0.9):
+            m.second_wind(f)
         self.guard_hold -= dt
         self.retreat -= dt
         self.circle -= dt
@@ -138,8 +158,8 @@ class AI:
             self.seen = o.punch_id
             p = PUNCHES[o.cur]
             if o.in_reach(f, o.cur, 0.1, 0.15 * o.angle() + 0.1):
-                blind = eye_swell(f, f.hit_side(o, o.cur))      # por el lado del ojo cerrado no lo ve
-                if random.random() < d['react'] * (0.55 + 0.05 * f.prof.defense) * (1 - 0.6 * blind):
+                bl = blind(f, f.hit_side(o, o.cur))      # por el lado del ojo cerrado (o con sangre) no lo ve
+                if random.random() < d['react'] * (0.55 + 0.05 * f.prof.defense) * (1 - 0.6 * bl):
                     if p['target'] == 'head':
                         self.react_head()
                     elif f.state == 'idle' and random.random() < 0.4:
@@ -166,7 +186,9 @@ class AI:
         if self.plan:
             if f.state == 'idle':
                 k = self.plan.pop(0)
-                if k in FOOTWORK:
+                if k in PUNCHES and not self.may_punch(k):
+                    pass
+                elif k in FOOTWORK:
                     f.request(k, self.circle_dir if k in ('pivot', 'dpivot') else 0)
                 elif f.in_reach(o, k, 0.05, 0.15 * f.angle()):
                     f.guard_on = False
@@ -177,7 +199,7 @@ class AI:
                         self.plan = []
             elif f.state == 'punch' and f.phase == 'recovery' and not f.queued and self.plan[0] in PUNCHES:
                 k = self.plan.pop(0)
-                if f.in_reach(o, k, 0.05, 0.1):
+                if f.in_reach(o, k, 0.05, 0.1) and self.may_punch(k):
                     f.request(k)
         if f.state == 'foot':
             f.mx = f.mz = 0
@@ -189,7 +211,7 @@ class AI:
     def eye_side_dir(self):
         """Sentido del pivote que me lleva al lado del ojo más cerrado del rival (0 si no hay)."""
         f, o = self.f, self.o
-        sl, sr = eye_swell(o, -1), eye_swell(o, 1)
+        sl, sr = blind(o, -1), blind(o, 1)
         if max(sl, sr) < 0.2 or random.random() > 0.4 + 0.6 * self.d['read']:
             return 0
         side = 1 if sr > sl else -1
@@ -259,6 +281,14 @@ class AI:
         self.mx, self.mz = mx, mz
         if f.lost_t > 0:
             return
+        # lastimado o sin aire: amarra para respirar (sin pasarse, que es falta)
+        m = f.match
+        if (m is not None and hasattr(m, 'try_clinch') and f.state == 'idle' and dist < 0.95
+                and (f.health < 30 or f.stamina < 14 or o.sw_t > 0)
+                and (f.clinches_round < 2 or f.health < 15)
+                and random.random() < 0.10 * s['clinch'] * (0.6 + d['react'])):
+            if m.try_clinch(f):
+                return
         if self.guard_hold <= 0:
             f.guard_on = random.random() < min(0.95, s['guard'] + (0.3 if tired else 0) - (0.2 if hurt else 0))
         aggr = s['aggr'] * d['aggr'] * (1.5 if hurt else 1.0) * (0.35 if tired else 1.0) * 0.45
@@ -275,7 +305,8 @@ class AI:
                 if fo:
                     feet = weighted_choice(fo, s['feet'])
             eff = dist - (FOOTWORK[feet]['dx'] if feet else 0.0)
-            opts = [k for k in PUNCHES if eff <= f.max_range(k) - 0.04]
+            opts = [k for k in PUNCHES if eff <= f.max_range(k) - 0.04
+                    and (self.allowed is None or k in self.allowed)]
             if opts and (feet or random.random() < aggr):
                 n = random.randint(*s['combo'])
                 if f.stamina < 35:

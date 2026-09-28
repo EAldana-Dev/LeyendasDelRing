@@ -7,12 +7,12 @@ import random
 from .config import RING_D, RING_MIN, RING_W
 from .util import angdiff, clamp
 from .data import FOOTWORK, PUNCHES
-from .damage import eye_swell
+from .damage import blind
 
 
 def new_stats():
     return {'thrown': 0, 'landed': 0, 'pthrown': 0, 'planded': 0, 'dmg': 0.0, 'kd': 0, 'blocked': 0,
-            'fw': 0}
+            'fw': 0, 'fouls': 0}
 
 
 class Fighter:
@@ -43,6 +43,15 @@ class Fighter:
         self.body_dmg = 0.0
         self.liver = 0.0               # abdomen derecho (hígado)
         self.ribs = 0.0                # abdomen izquierdo (costillas / bazo)
+        self.cut = [0.0, 0.0]          # cortes en la ceja izquierda / derecha (gravedad)
+        self.bleeding = [False, False]
+        self.cut_src = [None, None]    # 'punch' o 'headbutt' (cambia el resultado si el médico para)
+        self.fouls = 0                 # faltas en la pelea (advertencia, -1, -1, descalificación)
+        self.deducted = 0              # puntos descontados en total
+        self.sw_used = False           # segundo aire (una vez por pelea)
+        self.sw_t = 0.0                # segundos que le quedan de segundo aire
+        self.clinch_role = None        # 'holder' (amarra) o 'held' (amarrado)
+        self.clinch_cd = 0.0
         self.mods = {}                 # plan de la esquina para este round
         self.drink = 0.0
         self.punch_id = 0
@@ -93,6 +102,8 @@ class Fighter:
         self.bonus_t = 0.0
         self.ropes = 0            # 0 centro, 1 cuerdas, 2 esquina
         self.ropes_t = 0.0        # tiempo acorralado en este round
+        self.clinches_round = 0   # amarres pedidos en este round (demasiados es falta)
+        self.hurt_flag = False    # ya se avisó que está lastimado en este round
 
     @property
     def short(self):
@@ -309,6 +320,8 @@ class Fighter:
         self.no_air = max(0.0, self.no_air - dt)
         self.lost_t = max(0.0, self.lost_t - dt)
         self.bonus_t = max(0.0, self.bonus_t - dt)
+        self.sw_t = max(0.0, self.sw_t - dt)
+        self.clinch_cd = max(0.0, self.clinch_cd - dt)
         if self.state != 'foot' and self.chain_t > 0:
             self.chain_t -= dt
             if self.chain_t <= 0:
@@ -363,11 +376,11 @@ class Fighter:
             if self.st >= T:
                 self.state = 'idle'
                 self.chain_t = 0.9
-        elif st in ('hit', 'block', 'stagger', 'slip'):
+        elif st in ('hit', 'block', 'stagger', 'slip', 'clinch_miss', 'hurt'):
             self.st += dt
             if self.st >= self.sdur:
                 self.state = 'idle'
-        elif st in ('down', 'rise', 'ko', 'win', 'lose'):
+        elif st in ('down', 'rise', 'ko', 'win', 'lose', 'clinch'):
             self.st += dt
         if self.state == 'idle' and self.queued:
             k = self.queued
@@ -423,6 +436,10 @@ class Fighter:
                 regen *= (1.0, 0.55, 0.35)[self.ropes]      # acorralado no se respira
         elif self.state in ('down', 'ko'):
             regen = 4.0
+        elif self.state == 'clinch':
+            regen = 14.0 if self.clinch_role == 'holder' else 5.0     # amarrar es para respirar
+            if self.clinch_role == 'holder':
+                self.health = min(self.cap, self.health + 2.0 * dt)
         else:
             regen = 3.0
         self.stamina = min(self.max_stamina, self.stamina + regen * self.regen_mult * dt)
@@ -455,7 +472,7 @@ class Fighter:
             return
         target = math.atan2(opp.z - self.z, opp.x - self.x)
         diff = angdiff(target, self.ang)
-        sw = eye_swell(self, 1 if diff > 0 else -1)
+        sw = blind(self, 1 if diff > 0 else -1)
         if sw > 0:
             rate *= 1 - 0.5 * sw          # no ve bien de ese lado: voltea más lento
         step = rate * dt
@@ -474,6 +491,7 @@ class Fighter:
         self.body_dmg *= 0.85
         self.liver *= 0.85
         self.ribs *= 0.85
+        self.cut = [c * 0.9 for c in self.cut]
         self.mods = {}
         self.drink = 0.0
         self.reset_round_state()

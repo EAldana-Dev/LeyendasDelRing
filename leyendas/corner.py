@@ -5,8 +5,8 @@ import math
 import random
 
 from .config import (
-    C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_HUD, C_INFO, C_PANEL, C_RED, C_WARN, C_WHITE, EYE_FULL,
-    LIVER_FULL,
+    C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_HUD, C_INFO, C_PANEL, C_RED, C_WARN, C_WHITE, CUT_DOCTOR,
+    EYE_FULL, LIVER_FULL,
 )
 from .util import mix, shade, wrap
 from .surface import Surface
@@ -14,6 +14,7 @@ from .damage import draw_doll, eye_swell
 from .fighter_gfx import draw_fighter, fighter_pose, fighter_xf
 from .people import CUTMAN_LOOK, TRAINER_LOOK, draw_person, person_pose, person_pt
 from .arena import CROWD_SHIRT, CROWD_SKIN
+from .controls import label
 
 
 CORNER_TIME = 20.0       # segundos para decidir
@@ -30,7 +31,7 @@ CORNER_OPTS = {
 }
 
 CORNER_REPLY = {
-    'cut': "Quieto, no te muevas... el hierro frío le baja la hinchazón. Ya, con eso aguanta.",
+    'cut': "Quieto, no te muevas... vaselina, presión y el hierro frío. Ya, con eso aguanta.",
     'air': "Respira por la nariz... lento... eso. Saca todo el aire. Así vas a llegar entero.",
     'ice': "Hielo en la nuca y agua. Ya estás mejor, se te nota en los ojos.",
     'eye': "Pivotea hacia su ojo malo y suelta el gancho: por ese lado no te ve venir.",
@@ -48,7 +49,8 @@ def eye_word(side):
 def corner_options(f, o, reads=0):
     sw_o = max(eye_swell(o, -1), eye_swell(o, 1))
     o_side = 1 if eye_swell(o, 1) > eye_swell(o, -1) else -1
-    rec = [('cut', max(f.eye) / EYE_FULL * 1.3),
+    cut = max(f.cut)
+    rec = [('cut', max(f.eye) / EYE_FULL * 1.3 + cut / CUT_DOCTOR * 2.2 + (0.5 if any(f.bleeding) else 0)),
            ('air', (100 - f.max_stamina) / 25 + 0.15),
            ('ice', (100 - f.health) / 70 + (100 - f.cap) / 60)]
     plans = [('body', 0.3 + f.rs['blocked'] / 8 + max(0.0, o.max_stamina - 70) / 60),
@@ -63,6 +65,9 @@ def corner_options(f, o, reads=0):
     for oid, sc in [best_rec] + plans[:2]:
         d = dict(CORNER_OPTS[oid])
         d['title'] = d['title'].format(lado=eye_word(o_side))
+        if oid == 'cut' and cut > 0:
+            d['title'] = "Cutman: ciérrame el corte"
+            d['desc'] = "para la sangre y baja la hinchazón de los ojos"
         d['id'] = oid
         d['score'] = sc
         out.append(d)
@@ -73,6 +78,8 @@ def apply_corner(f, oid):
     if oid == 'cut':
         f.eye = [e * 0.45 for e in f.eye]
         f.face_dmg *= 0.75
+        f.cut = [c * 0.55 for c in f.cut]
+        f.bleeding = [False, False]
     elif oid == 'air':
         f.max_stamina = min(100.0, f.max_stamina + 10)
         f.stamina = f.max_stamina
@@ -102,6 +109,20 @@ def trainer_speech(m, f, o, reads):
             obs.append(f"Tu ojo {eye_word(side)} se está hinchando. Si se cierra, el médico para la pelea.")
         if eye_swell(o, side) > 0.3:
             obs.append(f"Su ojo {eye_word(side)} ya casi no ve: pivotea hacia ese lado y conecta.")
+    for i, side in enumerate((-1, 1)):
+        if f.bleeding[i]:
+            obs.append(f"Te abrió la ceja {'izquierda' if side < 0 else 'derecha'}. Si sigue sangrando, "
+                       "el médico para la pelea: cuida ese lado.")
+        if o.cut[i] > 0:
+            obs.append(f"¡Le abriste la ceja {'izquierda' if side < 0 else 'derecha'}! Pégale ahí, la sangre no lo deja ver.")
+    if f.deducted:
+        obs.append(f"¡Ya te quitaron {f.deducted} punto(s)! Pelea limpio o te descalifican.")
+    elif f.fouls == 1:
+        obs.append("Ya tienes una advertencia del réferi. Una falta más y te quitan un punto.")
+    if o.deducted:
+        obs.append("Le quitaron un punto: eso nos pone arriba en las tarjetas.")
+    if f.health < 45 or f.max_stamina < 70:
+        obs.append(f"Si te lastima, amárralo ({label('clinch')}) y respira. Pero no más de dos veces por round.")
     if f.ropes_t > 6:
         obs.append("Pasaste mucho tiempo en las cuerdas. ¡Ahí no se respira!")
     if reads >= 2:
@@ -257,7 +278,6 @@ class Corner:
         cv = Surface(W, H, 0)
         cv.px = self.scene_bg(W, H, (px, ppm, floor_y, y_h)).px[:]
         f = self.f
-        cyc = getattr(self, 'cycle', 0.0)
         # banquito y cubeta
         bx, by = px, floor_y - 0.12 * ppm
         cv.rect(bx - 0.25 * ppm, by - 0.56 * ppm, bx + 0.25 * ppm, by - 0.49 * ppm, 0x6B4A2E)

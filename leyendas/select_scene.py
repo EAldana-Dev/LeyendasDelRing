@@ -15,7 +15,7 @@ from .fighter import DummyMatch, Fighter
 
 
 class SelectScene:
-    def __init__(self, app, prev=None, career_pick=False):
+    def __init__(self, app, prev=None, career_pick=False, training=False):
         self.app = app
         if prev:
             self.ip, self.ic, self.opts = prev
@@ -26,6 +26,7 @@ class SelectScene:
         self.t = 0.0
         self.bg_cache = None
         self.career_pick = career_pick
+        self.training = training
         self.make_previews()
 
     def make_previews(self):
@@ -61,6 +62,8 @@ class SelectScene:
                 self.ic = random.randrange(n)
                 self.make_previews()
             if inp.pressed('enter', ' '):
+                if self.training:
+                    return ('training', self.ip, self.ic)
                 self.step = 2
                 self.row = 0
             if inp.pressed('esc', 'backspace'):
@@ -90,7 +93,8 @@ class SelectScene:
                 self.show_t[i] = random.uniform(1.8, 3.5)
                 f.guard_on = False
                 combo = random.choice([['jab', 'cross'], ['jab', 'jab', 'cross'], ['hook', 'upper'],
-                                       ['body', 'hook'], ['cross', 'hook', 'cross']])
+                                       ['body', 'hook'], ['cross', 'hook', 'cross'], ['bjab', 'cross'],
+                                       ['bcross', 'hook'], ['bupper', 'upper']])
                 f.request_punch(combo[0])
                 f.queued = combo[1]
                 f.queued_t = 1.0
@@ -134,6 +138,8 @@ class SelectScene:
         fr.blit(cv, 0, 0)
         if solo:
             sub = "CARRERA: ELIGE TU BOXEADOR"
+        elif self.training:
+            sub = ["ENTRENAMIENTO: ELIGE TU BOXEADOR", "ELIGE A TU COMPAÑERO DE SPARRING"][min(self.step, 1)]
         else:
             sub = ["ELIGE A TU PELEADOR", "ELIGE A TU RIVAL (CPU)", "CONFIGURA LA PELEA"][self.step]
         fr.text(cols // 2 - len(sub) // 2, title_h // 2 + 1, sub, C_WHITE, None, True)
@@ -147,7 +153,7 @@ class SelectScene:
         if self.step == 0:
             hint = "A/D cambiar   ENTER elegir   ESC menú"
         elif self.step == 1:
-            hint = "A/D cambiar   R aleatorio   ENTER elegir   ESC atrás"
+            hint = f"A/D cambiar   R aleatorio   ENTER {'¡a entrenar!' if self.training else 'elegir'}   ESC atrás"
         else:
             hint = "W/S opción   A/D cambiar   ENTER ¡a pelear!   ESC atrás"
         fr.text(cols // 2 - len(hint) // 2, rows - 1, hint, C_DIM, 0x000000)

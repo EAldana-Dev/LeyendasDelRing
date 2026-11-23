@@ -12,25 +12,35 @@ from .data import BOXERS
 from .fighter_gfx import draw_fighter
 from .people import REF_LOOK, draw_person
 from .match import Match
-from .career import career_record, load_career
+from .career import career_record, career_tag, load_career
+from .controls import label as L
+from . import records
 
 
-HOWTO_LINES = [
-    ("MOVIMIENTO", None),
-    ("A/D/W/S o flechas", "moverte por todo el ring (también en diagonal)"),
-    ("", "giras solo hacia el rival, con velocidad limitada"),
-    ("GOLPES", None),
-    ("J  K  L", "jab · recto · gancho"),
-    ("I  U", "uppercut · gancho al cuerpo (al hígado)"),
-    ("O · ESPACIO", "esquiva (abre contragolpe) · guardia alta"),
-    ("PIES", None),
-    ("Q / E", "pivote / pivote dinámico alrededor del rival"),
-    ("F · R · C", "finta · entrada · salida"),
-    ("CONSEJOS", None),
-    ("", "pega desde el costado: atraviesa la guardia"),
-    ("", "no te quedes en las cuerdas: ahí no respiras"),
-    ("", "varía tus combinaciones o la CPU te va a leer"),
-]
+def howto_lines():
+    """Ayuda de 'Cómo jugar' con las teclas que el jugador tiene configuradas."""
+    return [
+        ("MOVIMIENTO", None),
+        (f"{L('left')}/{L('right')}/{L('up')}/{L('down')} o flechas", "moverte por todo el ring (también en diagonal)"),
+        ("", "giras solo hacia el rival, con velocidad limitada"),
+        ("GOLPES", None),
+        (f"{L('jab')}  {L('cross')}  {L('hook')}  {L('upper')}", "jab · recto · gancho · uppercut"),
+        (f"{L('body')}  {L('bjab')}  {L('bcross')}  {L('bupper')}", "al cuerpo: gancho · jab · recto · uppercut"),
+        (f"{L('slip')} · {L('guard')}", "esquiva (abre contragolpe) · guardia alta"),
+        (f"{L('clinch')} · {L('wind')}", "amarre (respiras) · segundo aire (una vez, muy lastimado)"),
+        ("PIES", None),
+        (f"{L('pivot')} / {L('dpivot')}", "pivote / pivote dinámico alrededor del rival"),
+        (f"{L('feint')} · {L('stepin')} · {L('stepback')}", "finta · entrada · salida"),
+        ("REGLAS", None),
+        ("", "golpe bajo o pegar en el break: advertencia, -1, -1, descalificado"),
+        ("", "más de 2 amarres por round también es falta"),
+        ("", "un corte o un ojo cerrado pueden hacer que el médico pare la pelea"),
+        ("CONSEJOS", None),
+        ("", "pega desde el costado: atraviesa la guardia"),
+        ("", "no te quedes en las cuerdas: ahí no respiras"),
+        ("", "varía tus combinaciones o la CPU te va a leer"),
+        ("", "las teclas se cambian en OPCIONES"),
+    ]
 
 
 class _QuietApp:
@@ -62,7 +72,7 @@ class MainMenu:
         self.app = app
         self.t = 0.0
         self.sel = 0
-        self.panel = None            # None, 'howto', 'credits', 'confirm_new'
+        self.panel = None            # None, 'howto', 'credits', 'stats', 'confirm_new'
         self.saved = load_career()
         self.bg_match = None
         self.new_bg_match()
@@ -78,10 +88,10 @@ class MainMenu:
         out = [('quick', "PELEA RÁPIDA")]
         if self.saved:
             b = BOXERS[self.saved['boxer']]
-            tag = "campeón" if self.saved['champ'] else career_record(self.saved)
-            out.append(('continue', f"CONTINUAR CARRERA  ({b.short} · {tag})"))
+            out.append(('continue', f"CONTINUAR CARRERA  ({b.short} · {career_tag(self.saved)})"))
         out.append(('new', "NUEVA CARRERA"))
-        out += [('demo', "VER UNA PELEA (CPU vs CPU)"), ('howto', "CÓMO JUGAR"),
+        out += [('training', "ENTRENAMIENTO"), ('demo', "VER UNA PELEA (CPU vs CPU)"),
+                ('stats', "ESTADÍSTICAS"), ('howto', "CÓMO JUGAR"), ('options', "OPCIONES"),
                 ('credits', "CRÉDITOS"), ('quit', "SALIR")]
         return out
 
@@ -126,8 +136,12 @@ class MainMenu:
                     self.panel = 'confirm_new'
                     return None
                 return 'career_pick'
-            if act == 'demo':
-                return 'demo'
+            if act in ('demo', 'training', 'options'):
+                return act
+            if act == 'stats':
+                self.stats = records.load_stats()
+                self.panel = 'stats'
+                return None
             if act in ('howto', 'credits'):
                 self.panel = act
                 return None
@@ -170,7 +184,8 @@ class MainMenu:
         # opciones
         items = self.items()
         w = max(len(t) for _, t in items) + 12
-        h = len(items) * 2 + 3
+        gap = 2 if rows - title_rows - 4 >= len(items) * 2 + 3 else 1
+        h = len(items) * gap + 3 - (gap - 1)
         x0 = cols // 2 - w // 2
         y0 = max(title_rows + 2, (rows - h) // 2 + 2)
         if y0 + h > rows - 2:
@@ -180,7 +195,7 @@ class MainMenu:
             sel = i == self.sel
             line = f"»  {t}  «" if sel else t
             col = C_GOLD if sel else (C_BAD if act == 'quit' else C_WHITE)
-            fr.text(cols // 2 - len(line) // 2, y0 + 2 + 2 * i, line, col, C_PANEL, sel)
+            fr.text(cols // 2 - len(line) // 2, y0 + 1 + gap // 2 + gap * i, line, col, C_PANEL, sel)
         hint = "W/S elegir · ENTER aceptar · Q salir"
         fr.text(cols // 2 - len(hint) // 2, rows - 2, hint, C_DIM, None)
         cred = f"Un juego de {AUTHOR}"
@@ -189,6 +204,8 @@ class MainMenu:
             self.draw_howto(fr)
         elif self.panel == 'credits':
             self.draw_credits(fr)
+        elif self.panel == 'stats':
+            self.draw_stats(fr)
         elif self.panel == 'confirm_new':
             pw, ph = 56, 7
             px0, py0 = cols // 2 - pw // 2, rows // 2 - ph // 2
@@ -210,20 +227,37 @@ class MainMenu:
             fr.text(x0 + w - 1, y, '│', 0x5A5A7A, C_PANEL)
         fr.text(x0, y0 + h - 1, '╰' + '─' * (w - 2) + '╯', 0x5A5A7A, C_PANEL)
 
+    def draw_stats(self, fr):
+        cols, rows = fr.cols, fr.rows
+        lines = records.stats_lines(getattr(self, 'stats', None) or records.load_stats())
+        w, h = min(cols - 2, 80), len(lines) + 7
+        x0, y0 = cols // 2 - w // 2, max(1, rows // 2 - h // 2)
+        self.box(fr, x0, y0, w, h)
+        t = "ESTADÍSTICAS"
+        fr.text(cols // 2 - len(t) // 2, y0 + 1, t, C_GOLD, C_PANEL, True)
+        for i, (k, v) in enumerate(lines):
+            fr.text(x0 + 4, y0 + 3 + i, k, C_INFO, C_PANEL, True)
+            fr.text(x0 + 21, y0 + 3 + i, v[:w - 24], C_WHITE, C_PANEL)
+        sub = "Peleas rápidas y de carrera (no cuentan el demo ni el entrenamiento)"
+        fr.text(cols // 2 - len(sub) // 2, y0 + h - 3, sub[:w - 4], C_DIM, C_PANEL)
+        b = "[ENTER] Volver"
+        fr.text(cols // 2 - len(b) // 2, y0 + h - 2, b, C_GOOD, C_PANEL, True)
+
     def draw_howto(self, fr):
         cols, rows = fr.cols, fr.rows
-        w, h = min(fr.cols - 2, 78), len(HOWTO_LINES) + 6
-        x0, y0 = cols // 2 - w // 2, max(1, rows // 2 - h // 2)
+        lines = howto_lines()
+        w, h = min(fr.cols - 2, 98), len(lines) + 6
+        x0, y0 = cols // 2 - w // 2, max(0, rows // 2 - h // 2)
         self.box(fr, x0, y0, w, h)
         t = "CÓMO JUGAR"
         fr.text(cols // 2 - len(t) // 2, y0 + 1, t, C_GOLD, C_PANEL, True)
-        for i, (k, d) in enumerate(HOWTO_LINES):
+        for i, (k, d) in enumerate(lines):
             y = y0 + 3 + i
             if d is None:
                 fr.text(x0 + 3, y, k, C_RED, C_PANEL, True)
             else:
                 fr.text(x0 + 5, y, k, C_INFO, C_PANEL, True)
-                fr.text(x0 + 25, y, d, C_WHITE, C_PANEL)
+                fr.text(x0 + 27, y, d[:w - 29], C_WHITE, C_PANEL)
         b = "[ENTER] Volver"
         fr.text(cols // 2 - len(b) // 2, y0 + h - 2, b, C_GOOD, C_PANEL, True)
 

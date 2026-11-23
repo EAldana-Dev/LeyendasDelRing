@@ -10,19 +10,26 @@ from .data import BOXERS
 from .arena import Arena
 from .match import Match
 from .select_scene import SelectScene
-from .career import career_fight_params, career_register, CareerScene, load_career, new_career, save_career
+from .career import (
+    career_fight_params, career_profile, career_register, CareerScene, load_career, new_career, save_career,
+)
 from .menu import MainMenu
+from .options import OptionsScene
+from .settings import load_settings
+from . import records
 from .terminal import detect_truecolor, Display, Frame, Input, Terminal
 
 
 class App:
     def __init__(self, term=None, demo=False):
+        load_settings()
         self.term = term
         self.inp = Input(term.kitty if term else False)
         self.display = Display(term.write, detect_truecolor()) if term else None
         self.arenas = {}
         self.demo = demo
         self.sel_state = None
+        self.train_state = None
         self.career = None
         if demo:
             a, b = random.sample(range(len(BOXERS)), 2)
@@ -50,16 +57,28 @@ class App:
 
     def start_career_fight(self):
         c = self.career
-        oi, rounds, diff, _ = career_fight_params(c)
-        self.scene = Match(self, BOXERS[c['boxer']], BOXERS[oi], rounds, 60, diff, career=True)
+        oi, rounds, diff, title = career_fight_params(c)
+        self.scene = Match(self, career_profile(c), BOXERS[oi], rounds, 60, diff, career=True, title=title)
+
+    def start_training(self, ip, ic):
+        self.train_state = (ip, ic)
+        self.scene = Match(self, BOXERS[ip], BOXERS[ic], 1, 0, 1, training=True)
+
+    def on_match_end(self, m):
+        """Lo llama Match al terminar una pelea rápida o de carrera."""
+        records.register_match(m)
 
     def handle(self, res):
         if res is None:
             return True
         if res == 'quit':
             return False
+        if isinstance(self.scene, Match) and self.scene.training and res in ('menu', 'quit'):
+            records.add_training_time(self.scene.clock)
         if isinstance(res, tuple) and res[0] == 'start':
             self.start_match(res[1], res[2], res[3])
+        elif isinstance(res, tuple) and res[0] == 'training':
+            self.start_training(res[1], res[2])
         elif isinstance(res, tuple) and res[0] == 'career_new':
             self.career = new_career(res[1])
             save_career(self.career)
@@ -87,6 +106,11 @@ class App:
             self.scene = SelectScene(self, self.sel_state)
         elif res == 'career_pick':
             self.scene = SelectScene(self, self.sel_state, career_pick=True)
+        elif res == 'training':
+            prev = (self.train_state + ([1, 1, 1],)) if self.train_state else self.sel_state
+            self.scene = SelectScene(self, prev, training=True)
+        elif res == 'options':
+            self.scene = OptionsScene(self)
         elif res == 'demo':
             self.demo = True
             a, b = random.sample(range(len(BOXERS)), 2)

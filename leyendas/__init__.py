@@ -9,33 +9,36 @@ cansancio (aire), estadísticas de golpes conectados y boxeadores reales.
 
 Ejecuta:   python3 boxing.py          (terminal grande: 160x48 o más se ve mejor)
            python3 boxing.py --demo   (CPU vs CPU)
+           python3 -m leyendas        (desde la carpeta leyendas_del_ring)
 
-Controles en pelea
-------------------
+Controles en pelea (por defecto; se cambian en OPCIONES)
+--------------------------------------------------------
   A / D  o  ← / →   moverse a la izquierda / derecha
   W / S  o  ↑ / ↓   moverse por el ring (hacia el fondo / hacia el frente)
-                    Los boxeadores giran en 3D: se ven de perfil, de frente y
-                    de espaldas. Siempre te volteas hacia el rival, pero con
-                    velocidad limitada: si te pivotea, quedas de costado.
-  Q / E             pivote / pivote dinámico: giras ALREDEDOR del rival
-                    (W/A/S/D eligen el lado) para zafarte y abrir ángulo
+  Q / E             pivote / pivote dinámico alrededor del rival
   F / R / C         finta / entrada / salida
-  J  jab            K  recto            L  gancho
-  I  uppercut       U  gancho al cuerpo O  esquiva (slip) -> abre contragolpe
+  J  jab            K  recto            L  gancho          I  uppercut
+  U  gancho al cuerpo   M  jab al cuerpo   ,  recto al cuerpo   .  uppercut al cuerpo
+  O  esquiva (slip) -> abre contragolpe
+  G  amarre (respiras hasta el break; más de 2 por round es falta)
+  H  segundo aire (una vez por pelea, con la salud muy baja)
   ESPACIO           guardia alta (se mantiene presionada en terminales con
-                    protocolo de teclado kitty: Ghostty, Kitty, WezTerm, Foot,
-                    Alacritty...; en las demás, la guardia se alterna)
+                    protocolo de teclado kitty; en las demás, se alterna)
   P / ESC           pausa
 
 Además
 ------
-  · Modo CARRERA: vence a 8 leyendas en escalera (se guarda en
-    ~/.local/share/leyendas_del_ring/carrera.json).
-  · Entre rounds tu entrenador te habla y eliges qué hacer (20 s para decidir).
-  · Siluetas de daño tipo semáforo (cabeza, ojos, cuerpo). Un ojo cerrado no
-    ve venir los golpes de ese lado; si llega al rojo, el médico para la pelea.
-  · Réferi en el ring (separa los amarres y cuenta), cuerdas que castigan y una
-    CPU que aprende tus patrones. Repetición en cámara lenta de los KO.
+  · Modo CARRERA: 8 leyendas en escalera, defensas del título, revanchas,
+    campamento de entrenamiento e historial.
+  · ENTRENAMIENTO con costal o sparring, alcance de cada golpe y ventana de contra.
+  · Faltas (golpe bajo, pegar en el break, amarrar demasiado): advertencia,
+    punto menos y descalificación. Cortes, sangrado y choques de cabeza.
+  · Narrador, público que reacciona, tarjetas de los jueces round por round
+    y estadísticas globales.
+
+Archivos:  ~/.config/leyendas_del_ring/config.json        (opciones y teclas)
+           ~/.local/share/leyendas_del_ring/carrera.json  (carrera)
+           ~/.local/share/leyendas_del_ring/estadisticas.json
 
 Variables de entorno: BOXEO_COLOR=256 (forzar 256 colores),
                       BOXEO_NO_KITTY=1 (no usar protocolo de teclado kitty)

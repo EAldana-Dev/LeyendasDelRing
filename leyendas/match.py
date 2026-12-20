@@ -563,21 +563,31 @@ class Match(MatchView):
     def check_cut(self, att, dfn, hs, dmg, hx, hy):
         """Los golpes fuertes abren cortes en la ceja; un corte abierto sangra y empeora."""
         i = 0 if hs < 0 else 1
-        lado = "izquierda" if hs < 0 else "derecha"
-        if dfn.cut[i] > 0:
-            if dmg >= 4:
-                if not dfn.bleeding[i]:
-                    dfn.bleeding[i] = True
-                    self.float_text("¡SE REABRE!", hx, hy - 16, C_BAD)
-                    if self.is_human(dfn):
-                        self.msg(f"¡Se te reabrió el corte de la ceja {lado}!", C_BAD, 2.2)
-                dfn.cut[i] += dmg * (0.9 if dfn.bleeding[i] else 0.5)
-        elif PUNCHES[att.cur]['power'] and dmg >= 7:
-            chance = 0.012 + 0.004 * (dmg - 7) + 0.08 * eye_swell(dfn, hs)
+        # un corte abierto empeora con cualquier golpe a la cabeza, caiga del lado que caiga
+        for k in (i, 1 - i):
+            if dfn.cut[k] <= 0 or dmg < 4:
+                continue
+            if not dfn.bleeding[k] and (k == i or dmg >= 8):
+                dfn.bleeding[k] = True
+                self.float_text("¡SE REABRE!", hx, hy - 16, C_BAD)
+                if self.is_human(dfn):
+                    lado = "izquierda" if k == 0 else "derecha"
+                    self.msg(f"¡Se te reabrió el corte de la ceja {lado}!", C_BAD, 2.2)
+            dfn.cut[k] += dmg * 0.55 * (1.0 if dfn.bleeding[k] else 0.5)
+        free = [k for k in (0, 1) if dfn.cut[k] <= 0]
+        if free and dmg >= (7 if PUNCHES[att.cur]['power'] else 4.5):
+            # el jab corta menos que los golpes de poder, pero se tira mucho
+            if PUNCHES[att.cur]['power']:
+                chance = 0.012 + 0.004 * (dmg - 7)
+            else:
+                chance = 0.007 + 0.003 * (dmg - 4.5)
+            chance += 0.08 * eye_swell(dfn, hs)
             if random.random() < chance:
-                dfn.cut[i] = 18 + dmg * 1.5
-                dfn.bleeding[i] = True
-                dfn.cut_src[i] = 'punch'
+                k = random.choice(free)            # dónde se abre la piel es azar: cualquiera de las dos cejas
+                lado = "izquierda" if k == 0 else "derecha"
+                dfn.cut[k] = 18 + dmg * 1.5
+                dfn.bleeding[k] = True
+                dfn.cut_src[k] = 'punch'
                 self.float_text("¡CORTE!", hx, hy - 16, C_RED)
                 self.say('cut', att, dfn)
                 self.cheer(0.5)
@@ -585,8 +595,10 @@ class Match(MatchView):
                     self.msg(f"¡Le abriste la ceja {lado}! Por ese lado la sangre no lo deja ver", C_GOOD, 2.6)
                 elif self.is_human(dfn):
                     self.msg(f"¡Te abrió la ceja {lado}! Cuida ese lado o el médico para la pelea", C_BAD, 2.6)
-        if dfn.cut[i] >= CUT_DOCTOR:
-            self.doctor_cut(dfn, att, i)
+        for k in (0, 1):
+            if dfn.cut[k] >= CUT_DOCTOR:
+                self.doctor_cut(dfn, att, k)
+                return
 
     def doctor_cut(self, f, o, i):
         """El médico para la pelea por un corte."""

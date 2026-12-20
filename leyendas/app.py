@@ -15,15 +15,25 @@ from .career import (
 )
 from .menu import MainMenu
 from .options import OptionsScene
-from .settings import load_settings
+from .editor import EditorScene, RosterScene
+from .replays import ReplayPlayer, ReplaysScene
+from .roster import refresh_roster
+from .tournament import TournamentScene, new_tourney, next_fight, tourney_active, tourney_register
+from .settings import load_settings, opt
+from .sound import Sound
 from . import records
+from .achievements import PENDING
 from .terminal import detect_truecolor, Display, Frame, Input, Terminal
 
 
 class App:
     def __init__(self, term=None, demo=False):
         load_settings()
+        refresh_roster()             # suma los boxeadores creados por el jugador
         self.term = term
+        self.sound = Sound(enabled=bool(opt('sonido')) and term is not None)
+        if self.sound.enabled:
+            self.sound.prepare_background()
         self.inp = Input(term.kitty if term else False)
         self.display = Display(term.write, detect_truecolor()) if term else None
         self.arenas = {}
@@ -31,6 +41,8 @@ class App:
         self.sel_state = None
         self.train_state = None
         self.career = None
+        self.tourney = None
+        self.toasts = []             # [texto, segundos restantes] de logros conseguidos
         if demo:
             a, b = random.sample(range(len(BOXERS)), 2)
             self.start_match(a, b, [0, 0, 2], demo=True)
@@ -38,8 +50,13 @@ class App:
             self.scene = MainMenu(self)
 
     def bell(self):
+        if self.sound.play('campana', 0.3):
+            return
         if self.display:
             self.display.bell_pending = True
+
+    def sfx(self, name, min_gap=0.06):
+        self.sound.play(name, min_gap)
 
     def get_arena(self, W, H):
         key = (W, H)
@@ -64,8 +81,13 @@ class App:
         self.train_state = (ip, ic)
         self.scene = Match(self, BOXERS[ip], BOXERS[ic], 1, 0, 1, training=True)
 
+    def start_tourney_fight(self):
+        t = self.tourney
+        oi, rounds, diff, title = next_fight(t)
+        self.scene = Match(self, BOXERS[t['me']], BOXERS[oi], rounds, 60, diff, title=title, tourney=True)
+
     def on_match_end(self, m):
-        """Lo llama Match al terminar una pelea rápida o de carrera."""
+        """Lo llama Match al terminar una pelea rápida, de carrera o de torneo."""
         records.register_match(m)
 
     def handle(self, res):
@@ -95,6 +117,29 @@ class App:
                 self.scene = CareerScene(self, self.career, note)
         elif res == 'career_fight':
             self.start_career_fight()
+        elif isinstance(res, tuple) and res[0] == 'tourney_new':
+            self.tourney = new_tourney(res[1])
+            self.scene = TournamentScene(self, self.tourney)
+        elif res == 'tourney':
+            if isinstance(self.scene, Match) and self.scene.tourney and self.tourney:
+                tourney_register(self.tourney, self.scene)
+                self.scene = TournamentScene(self, self.tourney)
+            elif tourney_active(self.tourney):
+                self.scene = TournamentScene(self, self.tourney)
+            else:
+                self.scene = SelectScene(self, self.sel_state, tourney_pick=True)
+        elif res == 'tourney_fight':
+            self.start_tourney_fight()
+        elif res == 'roster':
+            self.scene = RosterScene(self)
+        elif isinstance(res, tuple) and res[0] == 'roster':
+            self.scene = RosterScene(self, res[1])
+        elif isinstance(res, tuple) and res[0] == 'editor':
+            self.scene = EditorScene(self, res[1])
+        elif res == 'replays':
+            self.scene = ReplaysScene(self)
+        elif isinstance(res, tuple) and res[0] == 'replay':
+            self.scene = ReplayPlayer(self, res[1], 'replays')
         elif res == 'rematch':
             ip, ic, opts = self.sel_state
             self.start_match(ip, ic, opts, demo=self.demo)
@@ -128,7 +173,33 @@ class App:
                 fr.text(max(0, cols // 2 - len(m) // 2), rows // 2 - 2 + i, m, C_GOLD if i == 0 else C_WHITE)
         else:
             self.scene.render(fr)
+            self.draw_toasts(fr)
         return fr
+
+    def update_toasts(self, dt):
+        while PENDING:
+            self.toasts.append([PENDING.pop(0), 4.5])
+            self.sfx('publico', 0.5)
+        if self.toasts:
+            self.toasts[0][1] -= dt           # se muestran de uno en uno
+            if self.toasts[0][1] <= 0:
+                self.toasts.pop(0)
+
+    def draw_toasts(self, fr):
+        if not self.toasts:
+            return
+        name, left = self.toasts[0]
+        t1, t2 = "◆ ¡LOGRO DESBLOQUEADO! ◆", name
+        w = max(len(t1), len(t2)) + 6
+        x0 = fr.cols - w - 2
+        slide = min(1.0, (4.5 - left) * 4, left * 4)
+        y0 = int(-4 + 5 * slide)
+        for i, (t, c) in enumerate(((None, None), (t1, C_GOLD), (t2, C_WHITE), (None, None))):
+            y = y0 + i
+            if 0 <= y < fr.rows:
+                fr.text(x0, y, ' ' * w, C_WHITE, 0x2A2238)
+                if t:
+                    fr.text(x0 + w // 2 - len(t) // 2, y, t, c, 0x2A2238, True)
 
     def run(self):
         last = time.monotonic()
@@ -136,7 +207,7 @@ class App:
             t0 = time.monotonic()
             dt = min(0.05, t0 - last)
             last = t0
-            self.inp.feed(self.term.poll(), t0)
+            self.inp.feed(self.term.poll(), t0, self.term.typed)
             if self.inp.pressed('ctrl-c'):
                 return
             cols, rows = self.term.size()
@@ -145,6 +216,7 @@ class App:
                     return
             elif self.inp.pressed('q', 'esc'):
                 return
+            self.update_toasts(dt)
             self.display.present(self.frame(cols, rows))
             rem = 1.0 / FPS - (time.monotonic() - t0)
             if rem > 0:

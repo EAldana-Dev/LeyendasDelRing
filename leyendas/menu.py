@@ -15,6 +15,8 @@ from .match import Match
 from .career import career_record, career_tag, load_career
 from .controls import label as L
 from . import records
+from .achievements import achievement_rows
+from .tournament import tourney_active, tourney_tag
 
 
 def howto_lines():
@@ -35,6 +37,8 @@ def howto_lines():
         ("", "golpe bajo o pegar en el break: advertencia, -1, -1, descalificado"),
         ("", "más de 2 amarres por round también es falta"),
         ("", "un corte o un ojo cerrado pueden hacer que el médico pare la pelea"),
+        ("AL TERMINAR", None),
+        ("T · V · G", "tarjetas por round · ver la repetición del KO · guardarla"),
         ("CONSEJOS", None),
         ("", "pega desde el costado: atraviesa la guardia"),
         ("", "no te quedes en las cuerdas: ahí no respiras"),
@@ -51,6 +55,9 @@ class _QuietApp:
         self.inp = app.inp
 
     def bell(self):
+        pass
+
+    def sfx(self, *a):
         pass
 
     def get_arena(self, W, H):
@@ -90,9 +97,14 @@ class MainMenu:
             b = BOXERS[self.saved['boxer']]
             out.append(('continue', f"CONTINUAR CARRERA  ({b.short} · {career_tag(self.saved)})"))
         out.append(('new', "NUEVA CARRERA"))
-        out += [('training', "ENTRENAMIENTO"), ('demo', "VER UNA PELEA (CPU vs CPU)"),
-                ('stats', "ESTADÍSTICAS"), ('howto', "CÓMO JUGAR"), ('options', "OPCIONES"),
-                ('credits', "CRÉDITOS"), ('quit', "SALIR")]
+        t = getattr(self.app, 'tourney', None)
+        if tourney_active(t):
+            out.append(('tourney', f"CONTINUAR TORNEO  ({BOXERS[t['me']].short} · {tourney_tag(t)})"))
+        else:
+            out.append(('tourney', "TORNEO DE 8"))
+        out += [('training', "ENTRENAMIENTO"), ('roster', "CREAR BOXEADOR"), ('demo', "VER UNA PELEA (CPU vs CPU)"),
+                ('replays', "REPETICIONES"), ('stats', "ESTADÍSTICAS"), ('logros', "LOGROS"),
+                ('howto', "CÓMO JUGAR"), ('options', "OPCIONES"), ('credits', "CRÉDITOS"), ('quit', "SALIR")]
         return out
 
     def update(self, dt, inp):
@@ -136,11 +148,11 @@ class MainMenu:
                     self.panel = 'confirm_new'
                     return None
                 return 'career_pick'
-            if act in ('demo', 'training', 'options'):
+            if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays'):
                 return act
-            if act == 'stats':
+            if act in ('stats', 'logros'):
                 self.stats = records.load_stats()
-                self.panel = 'stats'
+                self.panel = act
                 return None
             if act in ('howto', 'credits'):
                 self.panel = act
@@ -206,6 +218,8 @@ class MainMenu:
             self.draw_credits(fr)
         elif self.panel == 'stats':
             self.draw_stats(fr)
+        elif self.panel == 'logros':
+            self.draw_achievements(fr)
         elif self.panel == 'confirm_new':
             pw, ph = 56, 7
             px0, py0 = cols // 2 - pw // 2, rows // 2 - ph // 2
@@ -240,6 +254,30 @@ class MainMenu:
             fr.text(x0 + 21, y0 + 3 + i, v[:w - 24], C_WHITE, C_PANEL)
         sub = "Peleas rápidas y de carrera (no cuentan el demo ni el entrenamiento)"
         fr.text(cols // 2 - len(sub) // 2, y0 + h - 3, sub[:w - 4], C_DIM, C_PANEL)
+        b = "[ENTER] Volver"
+        fr.text(cols // 2 - len(b) // 2, y0 + h - 2, b, C_GOOD, C_PANEL, True)
+
+    def draw_achievements(self, fr):
+        cols, rows = fr.cols, fr.rows
+        lines = achievement_rows(getattr(self, 'stats', None) or records.load_stats())
+        got = sum(1 for _, _, d in lines if d)
+        w = min(cols - 2, 100)
+        vis = min(len(lines), rows - 7)
+        h = vis + 6
+        x0, y0 = cols // 2 - w // 2, max(0, rows // 2 - h // 2)
+        self.box(fr, x0, y0, w, h)
+        t = f"LOGROS   {got}/{len(lines)}"
+        fr.text(cols // 2 - len(t) // 2, y0 + 1, t, C_GOLD, C_PANEL, True)
+        for i, (name, desc, date) in enumerate(lines[:vis]):
+            y = y0 + 3 + i
+            if date:
+                fr.text(x0 + 3, y, "◆", C_GOLD, C_PANEL, True)
+                fr.text(x0 + 5, y, name, C_WHITE, C_PANEL, True)
+                fr.text(x0 + w - 13, y, date, C_DIM, C_PANEL)
+            else:
+                fr.text(x0 + 3, y, "·", C_DIM, C_PANEL)
+                fr.text(x0 + 5, y, name, 0x7A7A8A, C_PANEL)
+            fr.text(x0 + 30, y, desc[:w - 44], C_INFO if date else C_DIM, C_PANEL)
         b = "[ENTER] Volver"
         fr.text(cols // 2 - len(b) // 2, y0 + h - 2, b, C_GOOD, C_PANEL, True)
 

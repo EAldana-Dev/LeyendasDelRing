@@ -15,17 +15,20 @@ from .fighter import DummyMatch, Fighter
 
 
 class SelectScene:
-    def __init__(self, app, prev=None, career_pick=False, training=False):
+    def __init__(self, app, prev=None, career_pick=False, training=False, tourney_pick=False):
         self.app = app
         if prev:
             self.ip, self.ic, self.opts = prev
         else:
             self.ip, self.ic, self.opts = 0, 1, [1, 1, 1]
+        n = len(BOXERS)                  # la lista cambia si creas o borras boxeadores
+        self.ip, self.ic = self.ip % n, self.ic % n
         self.step = 0
         self.row = 0
         self.t = 0.0
         self.bg_cache = None
         self.career_pick = career_pick
+        self.tourney_pick = tourney_pick
         self.training = training
         self.make_previews()
 
@@ -51,6 +54,8 @@ class SelectScene:
             if inp.pressed('enter', ' '):
                 if self.career_pick:
                     return ('career_new', self.ip)
+                if self.tourney_pick:
+                    return ('tourney_new', self.ip)
                 self.step = 1
             if inp.pressed('esc', 'backspace', 'q'):
                 return 'menu'
@@ -120,7 +125,7 @@ class SelectScene:
         feet = H - 2 * (text_rows + 1)
         ppm = max(6.0, (feet - title_h - 6) / 2.2)
         lx, rx = W * 0.27, W * 0.73
-        solo = self.career_pick and self.step == 0
+        solo = (self.career_pick or self.tourney_pick) and self.step == 0
         if solo:
             lx = W * 0.5
         for x, f in ((lx, self.fp), (rx, self.fc)):
@@ -137,7 +142,7 @@ class SelectScene:
             big_text(cv, "VS", W / 2, feet - 1.3 * ppm, 3 if W > 120 else 2, C_RED)
         fr.blit(cv, 0, 0)
         if solo:
-            sub = "CARRERA: ELIGE TU BOXEADOR"
+            sub = "TORNEO DE 8: ELIGE TU BOXEADOR" if self.tourney_pick else "CARRERA: ELIGE TU BOXEADOR"
         elif self.training:
             sub = ["ENTRENAMIENTO: ELIGE TU BOXEADOR", "ELIGE A TU COMPAÑERO DE SPARRING"][min(self.step, 1)]
         else:
@@ -164,6 +169,10 @@ class SelectScene:
         if active:
             name = f"◀  {name}  ▶"
         fr.text(cx - len(name) // 2, y, name, col if active else shade(col, 0.75), None, True)
+        if active:
+            i = BOXERS.index(prof) if prof in BOXERS else 0
+            tag = f"{i + 1}/{len(BOXERS)}" + ("  · creado por ti" if prof.custom else "")
+            fr.text(cx - len(tag) // 2, y - 1, tag, C_DIM, None)
         sub = f"«{prof.nick}» · {prof.country} · {prof.height:.2f} m"
         fr.text(cx - len(sub) // 2, y + 1, sub, C_WHITE, None)
         st = f"Estilo: {STYLES[prof.style]['label']}"

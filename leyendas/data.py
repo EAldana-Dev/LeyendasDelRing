@@ -7,7 +7,17 @@ class Boxer:
         self.beard = None
         self.mustache = False
         self.socks = None
+        self.custom = False          # creado por el jugador en el editor
+        self.id = None
         self.__dict__.update(kw)
+        if not self.id:
+            self.id = slug(self.short)
+
+
+def slug(text):
+    """Identificador estable a partir de un nombre: 'CHÁVEZ' -> 'chavez'."""
+    t = text.lower().translate(str.maketrans("áéíóúüñ", "aeiouun"))
+    return "".join(ch if ch.isalnum() else "_" for ch in t).strip("_") or "boxeador"
 
 
 BOXERS = [
@@ -56,7 +66,77 @@ BOXERS = [
           skin=0xB27A50, hair="short", hair_c=0x100C0A,
           trunks=0x141414, stripe=0x1B8A3C, gloves=0xC41E1E, shoes=0x151515,
           desc="Maestro del contragolpe. Lee al rival y castiga cada error."),
+    # ── más leyendas (siempre al final: las carreras guardadas usan estas posiciones) ──
+    Boxer(name="Sugar Ray Leonard", short="LEONARD", nick="Sugar", country="EE.UU.", style="estilista",
+          height=1.78, reach=1.04, bulk=0.95, speed=10, power=8, chin=8, stamina=9, defense=9,
+          skin=0x5A3822, hair="short", hair_c=0x120C09, mustache=True,
+          trunks=0xF0F0F0, stripe=0xC41E1E, gloves=0xC41E1E, shoes=0xF2F2F2, socks=0xF2F2F2,
+          desc="Manos rapidísimas, carisma y combinaciones relampagueantes."),
+    Boxer(name="Roberto Durán", short="DURÁN", nick="Manos de Piedra", country="Panamá", style="fajador",
+          height=1.70, reach=0.97, bulk=1.02, speed=8, power=9, chin=10, stamina=9, defense=8,
+          skin=0xA66E48, hair="short", hair_c=0x0F0B08, beard=0x1A120D,
+          trunks=0xF2F2F2, stripe=0x1B3FA0, gloves=0xC41E1E, shoes=0x151515,
+          desc="Manos de piedra y un fuego que no se apaga. En corto te come vivo."),
+    Boxer(name="Marvin Hagler", short="HAGLER", nick="Marvelous", country="EE.UU.", style="presionador",
+          height=1.75, reach=1.03, bulk=1.08, speed=8, power=9, chin=10, stamina=9, defense=8,
+          skin=0x3E2618, hair="bald", hair_c=0x111111, beard=0x111111, mustache=True,
+          trunks=0x6E1420, stripe=0xF0F0F0, gloves=0x6E1420, shoes=0x151515,
+          desc="Calvo, zurdo y terrible. Presión incansable y mentón de acero."),
+    Boxer(name="Joe Frazier", short="FRAZIER", nick="Smokin' Joe", country="EE.UU.", style="fajador",
+          height=1.82, reach=0.96, bulk=1.15, speed=7, power=10, chin=9, stamina=10, defense=7,
+          skin=0x4A2E1E, hair="short", hair_c=0x100B08,
+          trunks=0x0F5A2A, stripe=0xE8C547, gloves=0xC41E1E, shoes=0x151515,
+          desc="Avanza sin parar y suelta el gancho de izquierda más temido."),
+    Boxer(name="George Foreman", short="FOREMAN", nick="Big George", country="EE.UU.", style="fajador",
+          height=1.92, reach=1.05, bulk=1.22, speed=6, power=10, chin=10, stamina=7, defense=7,
+          skin=0x3C2418, hair="bald", hair_c=0x111111, mustache=True,
+          trunks=0xC41E1E, stripe=0x1D3F9C, gloves=0xC41E1E, shoes=0xF0F0F0,
+          desc="Poder bruto: cada golpe es un mazazo. Lento, pero devastador."),
+    Boxer(name="Evander Holyfield", short="HOLYFIELD", nick="The Real Deal", country="EE.UU.", style="presionador",
+          height=1.89, reach=1.05, bulk=1.10, speed=8, power=9, chin=10, stamina=10, defense=8,
+          skin=0x4E3020, hair="buzz", hair_c=0x120C09,
+          trunks=0x4B2A86, stripe=0xF0F0F0, gloves=0xF0F0F0, shoes=0xF0F0F0,
+          desc="Corazón de guerrero. Nunca da un paso atrás."),
+    Boxer(name="Lennox Lewis", short="LEWIS", nick="The Lion", country="Reino Unido", style="estilista",
+          height=1.96, reach=1.10, bulk=1.17, speed=7, power=10, chin=8, stamina=8, defense=9,
+          skin=0x4A2E1E, hair="short", hair_c=0x100B08, beard=0x151515,
+          trunks=0x111111, stripe=0xD4A72C, gloves=0xC41E1E, shoes=0x151515,
+          desc="Jab de martillo y un recto demoledor. Controla la distancia como un rey."),
+    Boxer(name="Óscar De La Hoya", short="DE LA HOYA", nick="Golden Boy", country="EE.UU.", style="estilista",
+          height=1.79, reach=1.03, bulk=0.98, speed=9, power=8, chin=8, stamina=8, defense=8,
+          skin=0xC9946A, hair="short", hair_c=0x14100C,
+          trunks=0xF0F0F0, stripe=0xD4A72C, gloves=0xC41E1E, shoes=0xF0F0F0, socks=0xF0F0F0,
+          desc="Jab de seda y un gancho de izquierda de oro."),
+    Boxer(name="Érik Morales", short="MORALES", nick="El Terrible", country="México", style="fajador",
+          height=1.73, reach=1.01, bulk=0.95, speed=8, power=8, chin=9, stamina=9, defense=7,
+          skin=0xB27A50, hair="short", hair_c=0x100C0A,
+          trunks=0x1B8A3C, stripe=0xF0F0F0, gloves=0xC41E1E, shoes=0x151515,
+          desc="Guerrero de Tijuana: combinaciones largas y guerra en cada round."),
+    Boxer(name="Gennady Golovkin", short="GGG", nick="Triple G", country="Kazajistán", style="presionador",
+          height=1.79, reach=0.99, bulk=1.06, speed=8, power=10, chin=10, stamina=9, defense=8,
+          skin=0xE8C2A0, hair="buzz", hair_c=0x3A2A1C,
+          trunks=0x111111, stripe=0xE8C547, gloves=0xC41E1E, shoes=0x151515,
+          desc="Presión quirúrgica y poder en las dos manos. Corta el ring como nadie."),
+    Boxer(name="Naoya Inoue", short="INOUE", nick="The Monster", country="Japón", style="contragolpeador",
+          height=1.65, reach=0.95, bulk=0.88, speed=10, power=10, chin=8, stamina=9, defense=9,
+          skin=0xF0CFAE, hair="short", hair_c=0x0F0B09,
+          trunks=0xF0F0F0, stripe=0xC41E1E, gloves=0xC41E1E, shoes=0xF0F0F0,
+          desc="Pequeño gigante: velocidad, precisión y un poder monstruoso."),
+    Boxer(name="Salvador Sánchez", short="SÁNCHEZ", nick="Chava", country="México", style="contragolpeador",
+          height=1.70, reach=0.98, bulk=0.92, speed=9, power=8, chin=9, stamina=10, defense=9,
+          skin=0xA06A44, hair="short", hair_c=0x120D0A,
+          trunks=0xC41E1E, stripe=0x1B8A3C, gloves=0xF0F0F0, shoes=0xF0F0F0,
+          desc="Elegancia y temple. Lee la pelea y castiga en el momento justo."),
 ]
+BUILTIN_COUNT = len(BOXERS)        # después vienen los boxeadores creados por el jugador
+
+
+def boxer_index(bid):
+    """Posición actual de un boxeador por su id (o None si ya no existe)."""
+    for i, b in enumerate(BOXERS):
+        if b.id == bid:
+            return i
+    return None
 
 PUNCHES = {
     'jab':   dict(name='Jab', arm='lead', target='head', cone=0.40, s=0.10, a=0.06, r=0.17, dmg=4.2,

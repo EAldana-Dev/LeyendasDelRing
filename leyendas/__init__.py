@@ -5,7 +5,8 @@ Un juego de Salchicharito.
 
 Pelea de box 2.5D con gráficos de "pixel art" en la terminal (medios bloques
 a color), rounds con reloj, jueces, derribos con cuenta de protección,
-cansancio (aire), estadísticas de golpes conectados y boxeadores reales.
+cansancio (aire), estadísticas de golpes conectados, 21 boxeadores reales
+y los que tú crees.
 
 Ejecuta:   python3 boxing.py          (terminal grande: 160x48 o más se ve mejor)
            python3 boxing.py --demo   (CPU vs CPU)
@@ -33,15 +34,21 @@ Además
   · ENTRENAMIENTO con costal o sparring, alcance de cada golpe y ventana de contra.
   · Faltas (golpe bajo, pegar en el break, amarrar demasiado): advertencia,
     punto menos y descalificación. Cortes, sangrado y choques de cabeza.
-  · Narrador, público que reacciona, tarjetas de los jueces round por round
-    y estadísticas globales.
+  · TORNEO DE 8 por eliminación directa (cuartos, semifinal y final).
+  · CREAR BOXEADOR: nombre, estilo, cuerpo, atributos y colores.
+  · Narrador, público que reacciona, sonido, tarjetas de los jueces round
+    por round, estadísticas globales y 18 logros.
+  · REPETICIONES: al terminar por KO, V la vuelve a mostrar y G la guarda.
 
 Archivos:  ~/.config/leyendas_del_ring/config.json        (opciones y teclas)
            ~/.local/share/leyendas_del_ring/carrera.json  (carrera)
-           ~/.local/share/leyendas_del_ring/estadisticas.json
+           ~/.local/share/leyendas_del_ring/estadisticas.json  (con los logros)
+           ~/.local/share/leyendas_del_ring/boxeadores.json    (tus boxeadores)
+           ~/.local/share/leyendas_del_ring/repeticiones/      (repeticiones)
+           ~/.cache/leyendas_del_ring/sonidos/                 (se generan solos)
 
 Variables de entorno: BOXEO_COLOR=256 (forzar 256 colores),
                       BOXEO_NO_KITTY=1 (no usar protocolo de teclado kitty)
 """
 
-__version__ = "2.0"
+__version__ = "2.1"

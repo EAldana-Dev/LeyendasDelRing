@@ -466,7 +466,7 @@ class MatchView:
     def draw_over_panel(self, fr):
         p, c = self.p, self.c
         res = self.result
-        x0, y0, w = self.panel(fr, 70, 18, max(HUD_TOP + 8, fr.rows // 2 - 6))
+        x0, y0, w = self.panel(fr, 70, 19, max(HUD_TOP + 7, fr.rows // 2 - 7))
         win = res['winner']
         if win is None:
             title = "¡EMPATE!"
@@ -486,10 +486,16 @@ class MatchView:
         if self.cards[0]:
             self.ctext(fr, y + 1, "Tarjetas (rojo-azul):  " + self.cards_text(), C_INFO)
         tc = "   [T] Tarjetas por round" if self.round_hist else ""
+        if self.replay_clip():
+            rp = "[V] Ver la repetición   " + (f"· {self.replay_note}" if self.replay_note
+                                              else "[G] Guardar la repetición")
+            self.ctext(fr, y0 + 16, rp, C_INFO)
         if self.career:
-            self.ctext(fr, y0 + 16, "[ENTER] Continuar la carrera" + tc, C_GOOD, True)
+            self.ctext(fr, y0 + 17, "[ENTER] Continuar la carrera" + tc, C_GOOD, True)
+        elif self.tourney:
+            self.ctext(fr, y0 + 17, "[ENTER] Volver al torneo" + tc, C_GOOD, True)
         else:
-            self.ctext(fr, y0 + 16, "[R] Revancha   [M/ENTER] Menú   [Q] Salir" + tc, C_GOOD, True)
+            self.ctext(fr, y0 + 17, "[R] Revancha   [M/ENTER] Menú   [Q] Salir" + tc, C_GOOD, True)
 
     def draw_cards_panel(self, fr):
         """Tarjetas de los tres jueces ronda por ronda, con golpes, derribos y descuentos."""

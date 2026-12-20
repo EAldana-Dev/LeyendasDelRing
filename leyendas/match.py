@@ -47,10 +47,12 @@ PENALTY_BANNER = {'warning': ("ADVERTENCIA", C_WARN), 'deduct': ("-1 PUNTO", C_B
 
 class Match(MatchView):
     def __init__(self, app, p_prof, c_prof, rounds, round_len, diff_idx, demo=False, career=False,
-                 training=False, title=None):
+                 training=False, title=None, tourney=False):
         self.app = app
         self.demo = demo
         self.career = career
+        self.tourney = tourney
+        self.replay_note = ''          # "Repetición guardada", etc.
         self.training = training
         self.title = title
         self.ref = dict(x=RING_W / 2, z=0.5, ang=math.pi / 2, walk=0.0, moving=False, t=0.0, count=None)
@@ -172,7 +174,15 @@ class Match(MatchView):
 
     def cheer(self, amount):
         """El público se emociona (derribos, rachas, golpes grandes)."""
+        before = self.crowd
         self.crowd = clamp(self.crowd + amount, 0.0, 1.0)
+        if amount >= 0.25 and self.crowd > 0.55 and before < 0.85:
+            self.sfx('ovacion' if amount >= 0.9 else 'publico', 2.5)
+
+    def sfx(self, name, min_gap=0.06):
+        hook = getattr(self.app, 'sfx', None)
+        if hook:
+            hook(name, min_gap)
 
     def say(self, event, a=None, d=None, **kw):
         self.narr.say(event, a=a.short if a is not None else '', d=d.short if d is not None else '', **kw)
@@ -313,6 +323,7 @@ class Match(MatchView):
             hx, hy = self.point(dfn, 'head')
             self.sparks(hx, hy, 4, [0xBFD7FF, 0xFFFFFF], 30)
             self.hitstop = 0.02
+            self.sfx('bloqueo')
             return
         if not head and guarding:
             dmg *= 0.65
@@ -355,6 +366,7 @@ class Match(MatchView):
         dfn.hit_kind = 'head' if head else 'body'
         dfn.kb = 0.8 + dmg * 0.08
         self.hitstop = min(0.10, 0.03 + dmg * 0.004)
+        self.sfx('golpe_fuerte' if dmg > 9 else ('golpe' if head else 'cuerpo'))
         if dmg > 9:
             self.shake = 0.16
         hx, hy = self.point(dfn, 'head' if head else 'body')
@@ -572,6 +584,7 @@ class Match(MatchView):
         self.ko_src = dict(pre=list(self.rec), post=[])
         self.phase = 'kd'
         self.shake = 0.35
+        self.sfx('lona', 0.3)
         self.hitstop = 0.12
         self.cheer(1.0)
         self.say('kd2' if f.kd_total >= 2 else 'kd', o, f)
@@ -1087,13 +1100,23 @@ class Match(MatchView):
         if self.ko_src is not None and len(self.ko_src['post']) < 50:
             self.ko_src['post'].append(self.rec[-1])
 
-    def start_replay(self):
+    def replay_clip(self):
+        """(clip, impacto) de la repetición del KO, o None si esta pelea no tiene."""
         src = self.ko_src
+        if not src or not self.result or not (self.result['method'] == 'KO'
+                                              or self.result['method'].startswith('TKO (3')):
+            return None
         pre = src['pre'][-75:]
         clip = pre + src['post']
         if len(clip) < 20:
+            return None
+        return clip, min(len(clip) - 1, len(pre))
+
+    def start_replay(self):
+        rc = self.replay_clip()
+        if rc is None:
             return False
-        imp = min(len(clip) - 1, len(pre))
+        clip, imp = rc
         a, b = clip[imp][0], clip[imp][1]
         self.replay = dict(clip=clip, impact=imp, t=0.0, mid=((a['x'] + b['x']) / 2, (a['z'] + b['z']) / 2),
                            flash=False)
@@ -1105,7 +1128,11 @@ class Match(MatchView):
         i = rp['t'] * 30
         near = abs(i - rp['impact'])
         speed = 0.15 if near < 8 else (0.35 if near < 25 else 0.5)
+        before = rp['t'] * 30
         rp['t'] += dt * speed
+        if before < rp['impact'] <= rp['t'] * 30:
+            self.sfx('golpe_fuerte')
+            self.sfx('ovacion', 1.0)
         if inp.pressed('enter', ' ', 'esc') or rp['t'] * 30 >= len(rp['clip']) - 1:
             self.phase = 'over'
             self.replay = None
@@ -1332,9 +1359,16 @@ class Match(MatchView):
             if inp.pressed('t') and self.round_hist:
                 self.show_cards = not self.show_cards
                 return None
-            if self.career:
+            if inp.pressed('v') and self.start_replay():
+                self.show_cards = False
+                return None
+            if inp.pressed('g') and self.replay_clip() and not self.replay_note:
+                from .replays import save_replay
+                self.replay_note = "Repetición guardada" if save_replay(self) else "No se pudo guardar"
+                return None
+            if self.career or self.tourney:
                 if inp.pressed('enter', ' ', 'esc', 'm'):
-                    return 'career'
+                    return 'career' if self.career else 'tourney'
                 return None
             if inp.pressed('r'):
                 return 'rematch'

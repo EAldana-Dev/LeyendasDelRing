@@ -12,7 +12,7 @@ import os
 from .config import C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_INFO, C_PANEL, C_RED, C_WARN, C_WHITE, DATA_DIR
 from .font import big_text, big_text_width
 from .surface import Surface
-from .data import BOXERS, DIFFICULTIES, Boxer
+from .data import BOXERS, BUILTIN_COUNT, DIFFICULTIES, Boxer, boxer_index
 from .fighter_gfx import draw_fighter
 from .arena import menu_bg
 from .fighter import DummyMatch, Fighter
@@ -40,10 +40,37 @@ def boxer_rating(b):
     return b.speed + b.power + b.chin + b.stamina + b.defense
 
 
+def _resolve_ids(c):
+    """Las posiciones de los boxeadores cambian si creas o borras boxeadores: se ubican por su id."""
+    if 'boxer_id' in c:
+        bi = boxer_index(c['boxer_id'])
+        if bi is None:
+            return False                       # borraron al boxeador de la carrera
+        c['boxer'] = bi
+    ids = c.get('ladder_ids')
+    if ids:
+        ladder = []
+        for k, bid in enumerate(ids):
+            i = boxer_index(bid)
+            if i is None or i == c['boxer'] or i in ladder:
+                # el rival ya no existe: lo reemplaza una leyenda que no esté en la escalera
+                i = next(j for j in range(BUILTIN_COUNT) if j != c['boxer'] and j not in ladder and j not in
+                         [boxer_index(x) for x in ids[k + 1:]])
+            ladder.append(i)
+        c['ladder'] = ladder
+    for key in ('nemesis', 'rematch'):
+        bid = c.get(key + '_id')
+        if bid is not None:
+            c[key] = boxer_index(bid)
+    return True
+
+
 def load_career():
     try:
         with open(CAREER_PATH, encoding='utf-8') as fh:
             c = json.load(fh)
+        if not _resolve_ids(c):
+            return None
         if not (0 <= c['boxer'] < len(BOXERS)) or any(not (0 <= i < len(BOXERS)) for i in c['ladder']):
             return None
         for k, v in CAREER_DEFAULTS.items():       # partidas guardadas con versiones anteriores
@@ -56,6 +83,10 @@ def load_career():
 
 
 def save_career(c):
+    c['boxer_id'] = BOXERS[c['boxer']].id
+    c['ladder_ids'] = [BOXERS[i].id for i in c['ladder']]
+    for key in ('nemesis', 'rematch'):
+        c[key + '_id'] = BOXERS[c[key]].id if c.get(key) is not None else None
     try:
         os.makedirs(os.path.dirname(CAREER_PATH), exist_ok=True)
         tmp = CAREER_PATH + '.tmp'
@@ -67,9 +98,13 @@ def save_career(c):
         return False
 
 
-def new_career(ip):
-    ladder = sorted((i for i in range(len(BOXERS)) if i != ip), key=lambda i: (boxer_rating(BOXERS[i]), i))
-    c = dict(boxer=ip, ladder=ladder)
+def new_career(ip, size=8):
+    """La escalera: 8 rivales repartidos de menor a mayor nivel, el mejor al final."""
+    others = sorted((i for i in range(len(BOXERS)) if i != ip), key=lambda i: (boxer_rating(BOXERS[i]), i))
+    if len(others) > size:
+        picks = sorted({round(k * (len(others) - 1) / (size - 1)) for k in range(size)})
+        others = [others[k] for k in picks]
+    c = dict(boxer=ip, ladder=others)
     for k, v in CAREER_DEFAULTS.items():
         c[k] = type(v)() if isinstance(v, (list, dict)) else v
     return c

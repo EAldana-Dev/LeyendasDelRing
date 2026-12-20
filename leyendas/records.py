@@ -4,6 +4,7 @@ import json
 import os
 
 from .config import DATA_DIR
+from .achievements import match_achievements, unlock
 
 STATS_PATH = os.path.join(DATA_DIR, 'estadisticas.json')
 
@@ -13,7 +14,9 @@ def empty_stats():
             'thrown': 0, 'landed': 0, 'kd_dados': 0, 'kd_recibidos': 0,
             'rapido': None,           # KO/TKO más rápido: {'s': segundos totales, 'txt': descripción}
             'boxeadores': {},         # boxeador usado -> peleas
-            'titulos': 0, 'defensas': 0, 'entreno_s': 0.0}
+            'titulos': 0, 'defensas': 0, 'entreno_s': 0.0,
+            'torneos': 0,             # torneos de 8 ganados
+            'logros': {}}             # logro -> fecha en que se consiguió
 
 
 def load_stats():
@@ -55,10 +58,11 @@ def fmt_time(s):
 
 
 def register_match(m):
-    """Suma una pelea terminada (rápida o de carrera) a las estadísticas."""
+    """Suma una pelea terminada (rápida, de carrera o de torneo) a las estadísticas.
+    Devuelve los nombres de los logros nuevos."""
     res = m.result
     if not res:
-        return
+        return []
     st = load_stats()
     p, c = m.p, m.c
     st['peleas'] += 1
@@ -84,19 +88,33 @@ def register_match(m):
             st['ko_l'] += 1
     b = st['boxeadores']
     b[p.prof.short] = b.get(p.prof.short, 0) + 1
+    new = unlock(st, match_achievements(m, st))
     save_stats(st)
+    return new
 
 
 def add_training_time(sec):
     st = load_stats()
     st['entreno_s'] += sec
+    new = unlock(st, ['gimnasio'] if st['entreno_s'] >= 30 * 60 else [])
     save_stats(st)
+    return new
 
 
 def add_title(defense=False):
     st = load_stats()
     st['defensas' if defense else 'titulos'] += 1
+    new = unlock(st, ['campeon'] + (['reinado'] if st['defensas'] >= 3 else []))
     save_stats(st)
+    return new
+
+
+def add_tourney_win():
+    st = load_stats()
+    st['torneos'] += 1
+    new = unlock(st, ['torneo'])
+    save_stats(st)
+    return new
 
 
 def stats_lines(st):
@@ -111,7 +129,7 @@ def stats_lines(st):
         ("Derribos", f"diste {st['kd_dados']}  ·  recibiste {st['kd_recibidos']}"),
         ("KO más rápido", st['rapido']['txt'] if st['rapido'] else "todavía ninguno"),
         ("Favorito", f"{fav[0]} ({fav[1]} peleas)" if fav else "—"),
-        ("Títulos", f"{st['titulos']} conquistados  ·  {st['defensas']} defensas"),
+        ("Títulos", f"{st['titulos']} conquistados  ·  {st['defensas']} defensas  ·  {st['torneos']} torneos"),
         ("Entrenamiento", f"{int(st['entreno_s'] // 60)} min"),
     ]
     return out

@@ -162,6 +162,7 @@ class Terminal:
         self.kitty = False
         self.buf = b""
         self.old = None
+        self.typed = []          # texto tecleado en el último poll (con mayúsculas y acentos)
 
     def write(self, s):
         data = s.encode('utf-8')
@@ -253,11 +254,14 @@ class Terminal:
                 return []
             if (mods - 1) & 4 and key == 'c':
                 key = 'ctrl-c'
+            elif ev in (1, 2) and 32 <= cp < 0xE000 and (cp == 32 or cp not in self.KEYNAMES) and not (mods - 1) & 12:
+                self.typed.append(chr(cp).upper() if (mods - 1) & 1 else chr(cp))
             return [(key, ev)]
         return []
 
     def poll(self):
         self.buf += self._read(0)
+        self.typed = []
         events = []
         b = self.buf
         n = len(b)
@@ -287,15 +291,22 @@ class Terminal:
             if c < 0x80:
                 if c in self.KEYNAMES:
                     events.append((self.KEYNAMES[c], 1))
+                    if c == 32:
+                        self.typed.append(' ')
                 elif c == 3:
                     events.append(('ctrl-c', 1))
                 elif c >= 32:
                     events.append((chr(c).lower(), 1))
+                    self.typed.append(chr(c))
                 i += 1
             else:
                 ln = 2 if c < 0xE0 else (3 if c < 0xF0 else 4)
                 if i + ln > n:
                     break
+                try:
+                    self.typed.append(b[i:i + ln].decode('utf-8'))      # ñ, á, é...
+                except UnicodeDecodeError:
+                    pass
                 i += ln
         self.buf = b[i:]
         return events
@@ -310,11 +321,13 @@ class Input:
         self.down = set()
         self.until = {}
         self.presses = []
+        self.typed = []
         self.now = 0.0
 
-    def feed(self, events, now):
+    def feed(self, events, now, typed=()):
         self.now = now
         self.presses = []
+        self.typed = list(typed)
         for key, typ in events:
             if typ == 1:
                 self.presses.append(key)

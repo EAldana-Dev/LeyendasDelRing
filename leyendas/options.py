@@ -9,7 +9,8 @@ from .arena import menu_bg
 from . import controls
 from .settings import CONFIG_PATH, SETTINGS, save_settings
 
-TOGGLES = [('narrador', "Narrador", "comenta la pelea en vivo"),
+TOGGLES = [('sonido', "Sonido", "campana, golpes y público"),
+           ('narrador', "Narrador", "comenta la pelea en vivo"),
            ('faltas', "Faltas y golpes bajos", "advertencias, puntos menos y descalificación"),
            ('sangre', "Cortes y sangre", "cortes en la ceja, sangrado y choques de cabeza")]
 
@@ -72,6 +73,11 @@ class OptionsScene:
         kind, val = self.items[self.sel]
         if kind == 'toggle' and inp.pressed('enter', ' ', 'a', 'd', 'left', 'right'):
             SETTINGS[val] = not SETTINGS.get(val, True)
+            if val == 'sonido':
+                self.app.sound.enabled = SETTINGS[val]
+                if SETTINGS[val]:
+                    self.app.sound.prepare_background()
+                    self.app.sound.play('campana')
         elif kind == 'key' and inp.pressed('enter', ' ') and self.t > 0.2:
             self.waiting = val
             self.note = ""

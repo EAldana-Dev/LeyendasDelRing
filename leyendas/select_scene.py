@@ -15,8 +15,9 @@ from .fighter import DummyMatch, Fighter
 
 
 class SelectScene:
-    def __init__(self, app, prev=None, career_pick=False, training=False, tourney_pick=False):
+    def __init__(self, app, prev=None, career_pick=False, training=False, tourney_pick=False, versus=False):
         self.app = app
+        self.versus = versus
         if prev:
             self.ip, self.ic, self.opts = prev
         else:
@@ -76,15 +77,18 @@ class SelectScene:
             if inp.pressed('q'):
                 return 'quit'
         else:
+            rows_ = [0, 1, 3] if self.versus else [0, 1, 2, 3]     # en 2 jugadores no hay dificultad
+            if self.row not in rows_:
+                self.row = 0
             if inp.pressed('w', 'up'):
-                self.row = (self.row - 1) % 4
+                self.row = rows_[(rows_.index(self.row) - 1) % len(rows_)]
             if inp.pressed('s', 'down'):
-                self.row = (self.row + 1) % 4
+                self.row = rows_[(rows_.index(self.row) + 1) % len(rows_)]
             if self.row < 3 and (left or right):
                 lens = [len(ROUND_OPTS), len(LEN_OPTS), len(DIFFICULTIES)]
                 self.opts[self.row] = (self.opts[self.row] + (1 if right else -1)) % lens[self.row]
             if inp.pressed('enter'):
-                return ('start', self.ip, self.ic, self.opts[:])
+                return ('versus' if self.versus else 'start', self.ip, self.ic, self.opts[:])
             if inp.pressed('esc', 'backspace'):
                 self.step = 1
             if inp.pressed('q'):
@@ -145,6 +149,9 @@ class SelectScene:
             sub = "TORNEO DE 8: ELIGE TU BOXEADOR" if self.tourney_pick else "CARRERA: ELIGE TU BOXEADOR"
         elif self.training:
             sub = ["ENTRENAMIENTO: ELIGE TU BOXEADOR", "ELIGE A TU COMPAÑERO DE SPARRING"][min(self.step, 1)]
+        elif self.versus:
+            sub = ["JUGADOR 1 (ROJO): ELIGE TU PELEADOR", "JUGADOR 2 (AZUL): ELIGE TU PELEADOR",
+                   "CONFIGURA LA PELEA"][self.step]
         else:
             sub = ["ELIGE A TU PELEADOR", "ELIGE A TU RIVAL (CPU)", "CONFIGURA LA PELEA"][self.step]
         fr.text(cols // 2 - len(sub) // 2, title_h // 2 + 1, sub, C_WHITE, None, True)
@@ -210,9 +217,25 @@ class SelectScene:
                 f"{LEN_OPTS[self.opts[1]] // 60}:{LEN_OPTS[self.opts[1]] % 60:02d} min por round",
                 DIFFICULTIES[self.opts[2]][0]]
         labels = ["Rounds", "Duración", "Dificultad"]
+        if self.versus:
+            vals[2] = "no aplica (2 jugadores)"
         for i in range(3):
             sel = self.row == i
             line = f"{labels[i]:<11} {'◀ ' if sel else '  '}{vals[i]:<20}{' ▶' if sel else ''}"
             fr.text(x0 + 3, y0 + 2 + i, line, C_GOLD if sel else C_WHITE, C_PANEL, sel)
         go = "»  ¡A PELEAR!  «" if self.row == 3 else "   ¡A PELEAR!   "
         fr.text(cols // 2 - len(go) // 2, y0 + 6, go, C_GOOD if self.row == 3 else C_DIM, C_PANEL, True)
+        if self.versus:
+            from .controls import vs_help
+            lines = ["J1 (rojo)"] + vs_help(0) + ["J2 (azul)"] + vs_help(1)
+            if not getattr(self.app.inp, 'kitty', False):
+                lines += ["", "Ojo: esta terminal no avisa cuando sueltas una tecla; si los dos mantienen",
+                          "teclas a la vez, se estorban. Mejor en kitty, foot, WezTerm o Ghostty."]
+            w2 = min(cols - 4, max(len(l) for l in lines) + 4)
+            x2, y2 = cols // 2 - w2 // 2, y0 + h
+            for i in range(len(lines) + 2):
+                fr.text(x2, y2 + i, ' ' * w2, C_WHITE, C_PANEL)
+            for i, l in enumerate(lines):
+                col = (C_RED if l.startswith('J1') else C_BLUE) if l.startswith('J') else (
+                    C_DIM if l.startswith(('Ojo', 'teclas')) else C_WHITE)
+                fr.text(x2 + 2, y2 + 1 + i, l[:w2 - 4], col, C_PANEL, l.startswith('J'))

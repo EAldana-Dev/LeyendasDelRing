@@ -31,6 +31,7 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 
 ## Qué hay
 
+- **2 jugadores en el mismo teclado**: J1 con W A S D (F jab, G recto, R gancho, T uppercut, C/V al cuerpo, E esquiva, Q guardia, X amarre, B pivote, Z segundo aire) y J2 con las flechas y el teclado numérico (4 jab, 5 recto, 7 gancho, 8 uppercut, 1/2 al cuerpo, 6 esquiva, 0 guardia, 3 amarre, 9 pivote, punto segundo aire; en una laptop, los números de arriba). Funciona mejor en terminales con protocolo kitty (kitty, foot, WezTerm, Ghostty), que avisan cuando sueltas una tecla.
 - **Pelea rápida**: 21 leyendas (Ali, Tyson, Chávez, Canelo, Mayweather, Pacquiao, Fury, Usyk, Márquez, Leonard, Durán, Hagler, Frazier, Foreman, Holyfield, Lewis, De La Hoya, Morales, Golovkin, Inoue y Salvador Sánchez) más los que crees; 3/6/12 rounds y 4 dificultades.
 - **Crear boxeador**: nombre, apodo, país, estilo, estatura, alcance, complexión, 44 puntos para repartir en 5 atributos, piel, cabello, barba, bigote y los colores del short, los guantes, las botas y las calcetas, con vista previa en vivo. Tus boxeadores aparecen en todos los modos.
 - **Torneo de 8**: eliminación directa (cuartos a 3 rounds, semifinal a 4 y final a 6); las demás peleas del cuadro se simulan según el nivel de cada boxeador.

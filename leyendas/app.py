@@ -73,10 +73,11 @@ class App:
             self.arenas[key] = ar
         return ar
 
-    def start_match(self, ip, ic, opts, demo=False):
+    def start_match(self, ip, ic, opts, demo=False, versus=False):
         self.sel_state = (ip, ic, opts)
+        self.versus_last = versus
         self.scene = Match(self, BOXERS[ip], BOXERS[ic], ROUND_OPTS[opts[0]], LEN_OPTS[opts[1]], opts[2],
-                           demo=demo)
+                           demo=demo, versus=versus)
 
     def start_career_fight(self):
         c = self.career
@@ -125,6 +126,10 @@ class App:
             records.add_training_time(self.scene.clock)
         if isinstance(res, tuple) and res[0] == 'start':
             self.start_match(res[1], res[2], res[3])
+        elif isinstance(res, tuple) and res[0] == 'versus':
+            self.start_match(res[1], res[2], res[3], versus=True)
+        elif res == 'versus':
+            self.scene = SelectScene(self, self.sel_state, versus=True)
         elif isinstance(res, tuple) and res[0] == 'training':
             self.start_training(res[1], res[2])
         elif isinstance(res, tuple) and res[0] == 'career_new':
@@ -199,7 +204,7 @@ class App:
             self.scene = ReplayPlayer(self, res[1], 'replays')
         elif res == 'rematch':
             ip, ic, opts = self.sel_state
-            self.start_match(ip, ic, opts, demo=self.demo)
+            self.start_match(ip, ic, opts, demo=self.demo, versus=getattr(self, 'versus_last', False))
         elif res == 'menu':
             if self.demo:
                 self.demo = False

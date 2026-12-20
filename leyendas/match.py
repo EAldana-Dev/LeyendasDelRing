@@ -21,7 +21,7 @@ from .people import person_pose
 from .fighter import Fighter
 from .ai import AI
 from .corner import apply_corner, Corner
-from .controls import FOOT_ACTIONS, PUNCH_ACTIONS, key, keys, label
+from .controls import FOOT_ACTIONS, PUNCH_ACTIONS, VS_KEYS, key, label
 from .narrator import Narrator
 from .settings import opt
 from .match_view import MatchView
@@ -47,8 +47,9 @@ PENALTY_BANNER = {'warning': ("ADVERTENCIA", C_WARN), 'deduct': ("-1 PUNTO", C_B
 
 class Match(MatchView):
     def __init__(self, app, p_prof, c_prof, rounds, round_len, diff_idx, demo=False, career=False,
-                 training=False, title=None, tourney=False, drill=None, back=None):
+                 training=False, title=None, tourney=False, drill=None, back=None, versus=False):
         self.app = app
+        self.versus = versus           # dos jugadores en el mismo teclado
         self.drill = drill             # sesión de gimnasio o registro de golpes (modo promesa)
         self.back = back               # escena a la que se vuelve al terminar (modo promesa)
         self.locked_t = 0.0
@@ -72,7 +73,9 @@ class Match(MatchView):
         self.c = Fighter(c_prof, 'blue', RING_W - 1.8, RING_D / 2, cpu=True)
         dname, dset = DIFFICULTIES[diff_idx]
         self.diff_name = dname
-        self.c.dmg_mult = dset['dmg']
+        self.c.dmg_mult = 1.0 if versus else dset['dmg']
+        if versus:
+            self.c.cpu = False
         self.ai_c = AI(self.c, self.p, dset)
         self.ai_p = AI(self.p, self.c, DIFFICULTIES[1][1]) if demo else None
         self.rounds = rounds
@@ -173,7 +176,13 @@ class Match(MatchView):
         self.floats.append([text, x, y, col, 1.0])
 
     def is_human(self, f):
-        return f is self.p and not self.demo
+        return f is self.p and not self.demo and not self.versus
+
+    def keymap(self, f):
+        """Función acción → tecla de quien controla a f."""
+        if self.versus:
+            return VS_KEYS[0 if f is self.p else 1].get
+        return key
 
     def cheer(self, amount):
         """El público se emociona (derribos, rachas, golpes grandes)."""
@@ -645,8 +654,9 @@ class Match(MatchView):
         else:
             k['meter'] = max(0.0, k['meter'] - dt * 1.2)
             if k['count'] >= 1:
-                for kk in keys(*PUNCH_ACTIONS, 'slip', 'guard'):
-                    if inp.pressed(kk):
+                km = self.keymap(f)
+                for kk in [km(a) for a in PUNCH_ACTIONS + ('slip', 'guard')]:
+                    if kk and inp.pressed(kk):
                         k['meter'] += 1
                 if k['meter'] >= k['need']:
                     self.rise(f)
@@ -906,45 +916,54 @@ class Match(MatchView):
                 f.x = clamp(f.x, RING_MIN, RING_W - RING_MIN)
                 f.z = clamp(f.z, RING_MIN, RING_D - RING_MIN)
 
-    def player_input(self, inp):
-        f = self.p
+    def player_input(self, inp, f=None):
+        f = f or self.p
+        km = self.keymap(f)
+        arrows = not self.versus           # en 2 jugadores las flechas son del J2
+
+        def held(a):
+            k = km(a)
+            return bool((k and inp.held(k)) or (arrows and inp.held(a)))
+
+        def pressed(a):
+            k = km(a)
+            return bool(k and inp.pressed(k))
+
         if f.state in ('down', 'ko', 'rise', 'clinch', 'hurt'):
             f.mx = f.mz = 0
             return
-        mx = ((1 if inp.held(key('right')) or inp.held('right') else 0)
-              - (1 if inp.held(key('left')) or inp.held('left') else 0))
-        mz = ((1 if inp.held(key('down')) or inp.held('down') else 0)
-              - (1 if inp.held(key('up')) or inp.held('up') else 0))
+        mx = (1 if held('right') else 0) - (1 if held('left') else 0)
+        mz = (1 if held('down') else 0) - (1 if held('up') else 0)
         f.mx, f.mz = mx, mz
         if f.state == 'foot':
             f.mx = f.mz = 0
         if inp.kitty:
-            f.guard_on = inp.held(key('guard'))
-        elif inp.pressed(key('guard')):
+            f.guard_on = held('guard')
+        elif pressed('guard'):
             f.guard_on = not f.guard_on
         locked = getattr(f.prof, 'locked', None) or ()
         for a in FOOT_ACTIONS:
-            if inp.pressed(key(a)):
+            if pressed(a):
                 if a in locked:
                     self.locked_msg(a)
                 else:
                     f.request(a, (mx, mz))
         for a in PUNCH_ACTIONS:
-            if inp.pressed(key(a)):
+            if pressed(a):
                 if a in locked:
                     self.locked_msg(a)
                 else:
                     f.request(a)
-        if inp.pressed(key('slip')):
+        if pressed('slip'):
             if 'slip' in locked:
                 self.locked_msg('slip')
             else:
                 f.try_slip()
-        if inp.pressed(key('clinch')):
+        if pressed('clinch'):
             self.try_clinch(f)
-        if inp.pressed(key('wind')):
+        if pressed('wind'):
             self.second_wind(f)
-        if f.no_air > 0.85:
+        if f.no_air > 0.85 and not self.versus:
             self.msg("¡SIN AIRE! Respira: aléjate y guarda energía", C_WARN, 1.2)
 
     def locked_msg(self, a):
@@ -956,7 +975,10 @@ class Match(MatchView):
             self.ai_p.update(dt)
         else:
             self.player_input(inp)
-        self.ai_c.update(dt)
+        if self.versus:
+            self.player_input(inp, self.c)
+        else:
+            self.ai_c.update(dt)
         if self.phase != 'fight':          # la CPU pudo amarrar o hacer falta
             return
         self.p.update(dt, self.c, self)
@@ -1105,7 +1127,7 @@ class Match(MatchView):
 
     def check_ropes(self):
         f = self.p
-        if self.demo:
+        if self.demo or self.versus:
             return
         if f.ropes and not self.ropes_warned and math.hypot(f.x - self.c.x, f.z - self.c.z) < 1.6:
             self.ropes_warned = True
@@ -1323,7 +1345,7 @@ class Match(MatchView):
             self.set_banner('EMPATE', C_GOLD, 99.0)
         else:
             self.set_banner('DECISION', C_GOLD, 99.0)
-        if not self.demo and not self.training and not self.recorded:
+        if not self.demo and not self.training and not self.versus and not self.recorded:
             self.recorded = True
             hook = getattr(self.app, 'on_match_end', None)
             if hook:

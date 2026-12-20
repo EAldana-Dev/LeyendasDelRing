@@ -248,6 +248,10 @@ class Terminal:
                 return []
             if cp in self.KEYNAMES:
                 key = self.KEYNAMES[cp]
+            elif 57399 <= cp <= 57408:                 # teclado numérico (kitty): 0-9
+                key = str(cp - 57399)
+            elif cp in (57409, 57414):                 # punto y enter del teclado numérico
+                key = '.' if cp == 57409 else 'enter'
             elif 32 < cp < 0xE000:
                 key = chr(cp).lower()
             else:

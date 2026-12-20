@@ -41,6 +41,32 @@ ARROWS = {'left': 'left', 'right': 'right', 'up': 'up', 'down': 'down'}
 RESERVED = {'esc', 'enter', 'ctrl-c', 'tab', 'backspace', 'up', 'down', 'left', 'right'}
 
 
+# Dos jugadores en el mismo teclado: teclas fijas que no se cruzan.
+# J1 a la izquierda (WASD); J2 con las flechas y el teclado numérico (o los números de arriba).
+VS_KEYS = [
+    {'left': 'a', 'right': 'd', 'up': 'w', 'down': 's', 'jab': 'f', 'cross': 'g', 'hook': 'r', 'upper': 't',
+     'bjab': 'c', 'body': 'v', 'slip': 'e', 'guard': 'q', 'clinch': 'x', 'pivot': 'b', 'wind': 'z'},
+    {'left': 'left', 'right': 'right', 'up': 'up', 'down': 'down', 'jab': '4', 'cross': '5', 'hook': '7',
+     'upper': '8', 'bjab': '1', 'body': '2', 'slip': '6', 'guard': '0', 'clinch': '3', 'pivot': '9', 'wind': '.'},
+]
+
+
+def vs_label(player, action):
+    k = VS_KEYS[player].get(action)
+    if k in ARROWS:
+        return {'left': '←', 'right': '→', 'up': '↑', 'down': '↓'}[k]
+    return label_key(k) if k else '—'
+
+
+def vs_help(player):
+    """Líneas de ayuda con las teclas de un jugador en el modo 2 jugadores."""
+    L = lambda a: vs_label(player, a)          # noqa: E731
+    mv = "flechas" if player else "W A S D"
+    return [f"Mover: {mv}   ·   Jab {L('jab')}  Recto {L('cross')}  Gancho {L('hook')}  Uppercut {L('upper')}",
+            f"Al cuerpo: jab {L('bjab')}  gancho {L('body')}   ·   Esquiva {L('slip')}  Guardia {L('guard')}",
+            f"Amarre {L('clinch')}  ·  Pivote {L('pivot')}  ·  Segundo aire {L('wind')}"]
+
+
 def key(action):
     """Tecla asignada a una acción."""
     k = SETTINGS.get('teclas', {}).get(action)

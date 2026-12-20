@@ -292,9 +292,57 @@ def main():
     old = career.load_career()
     check(old and old['boxer'] == 0 and old['ladder'] == list(range(1, 9)), "carrera vieja sin ids carga igual")
 
+    prueba_versus(sizes)
     prueba_promesa(sizes)
 
     print(f"\nTodo bien. (archivos temporales en {TMP})")
+
+
+def prueba_versus(sizes):
+    import types
+    from leyendas.terminal import Terminal
+
+    print("2 jugadores en el mismo teclado:")
+    fake = types.SimpleNamespace(ARROWS=Terminal.ARROWS, KEYNAMES=Terminal.KEYNAMES, typed=[])
+    check(Terminal._csi(fake, '57403;1:1', 'u') == [('4', 1)], "kitty: el 4 del teclado numérico se lee como '4'")
+    check(Terminal._csi(fake, '57409', 'u') == [('.', 1)], "kitty: el punto del teclado numérico")
+    st0 = records.load_stats()['peleas']
+    app = App(None)
+    items = [a for a, _ in app.scene.items()]
+    app.scene.sel = items.index('versus')
+    run(app, 40, {8: ['enter'], 16: ['enter'], 22: ['d'], 28: ['enter'], 36: ['enter']}, sizes=sizes, every=4)
+    m = app.scene
+    check(isinstance(m, Match) and m.versus and not m.c.cpu, "empieza la pelea de 2 jugadores")
+    run(app, 200, {5: ['enter']}, sizes=sizes, every=50, until=lambda: m.phase == 'fight')
+    x0 = m.c.x
+    run(app, 20, {i: ['left'] for i in range(20)})
+    check(m.c.x < x0 - 0.1, "el J2 camina con las flechas")
+    m.p.x, m.p.z, m.c.x, m.c.z = 2.5, 2.2, 3.1, 2.2
+    t0 = m.c.ts['thrown']
+    run(app, 60, {i: ['4'] for i in range(0, 60, 10)})
+    check(m.c.ts['thrown'] > t0, f"el J2 pega con el teclado numérico ({m.c.ts['thrown'] - t0} golpes)")
+    p0 = m.p.ts['thrown']
+    run(app, 60, {i: ['f'] for i in range(0, 60, 10)})
+    check(m.p.ts['thrown'] > p0, "el J1 pega con F")
+    pj = m.p.ts['thrown']
+    run(app, 30, {i: ['j'] for i in range(0, 30, 6)})
+    check(m.p.ts['thrown'] == pj, "las teclas normales no controlan al J1 en 2 jugadores")
+    m.c.health = 1
+    m.start_kd(m.c, m.p)
+    run(app, 30 * 9, {i: ['5'] for i in range(40, 30 * 9, 3)}, sizes=sizes, every=40,
+        until=lambda: m.phase != 'kd')
+    check(m.c.state != 'ko' and m.phase != 'over', "el J2 se levanta machacando sus teclas")
+    m.paused = True
+    for cols, rows in sizes:
+        app.frame(cols, rows)
+    m.paused = False
+    m.finish('KO', m.c, m.p)
+    for cols, rows in sizes:
+        app.frame(cols, rows)
+    check(records.load_stats()['peleas'] == st0, "la pelea de 2 jugadores no cuenta en tus estadísticas")
+    run(app, 400, {3: ['enter']}, until=lambda: m.phase == 'over')
+    run(app, 4, {1: ['r']})
+    check(isinstance(app.scene, Match) and app.scene.versus, "revancha de 2 jugadores")
 
 
 def prueba_promesa(sizes):

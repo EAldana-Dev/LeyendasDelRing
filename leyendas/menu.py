@@ -95,7 +95,7 @@ class MainMenu:
         self.bg_t = 0.0
 
     def items(self):
-        out = [('quick', "PELEA RÁPIDA")]
+        out = [('quick', "PELEA RÁPIDA"), ('versus', "2 JUGADORES (MISMO TECLADO)")]
         if self.prom and not self.prom['retired']:
             pr = self.prom
             out.append(('promesa', f"CONTINUAR PROMESA  ({pr['me']['short']} · {promesa_record(pr)} · {rank_text(pr)})"))
@@ -183,7 +183,7 @@ class MainMenu:
             if act == 'new':
                 self.panel = 'new_kind'
                 return None
-            if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays'):
+            if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays', 'versus'):
                 return act
             if act in ('stats', 'logros'):
                 self.stats = records.load_stats()

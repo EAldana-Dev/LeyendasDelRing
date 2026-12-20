@@ -14,7 +14,7 @@ from .util import clamp, mix, shade
 from .font import big_text, big_text_width
 from .surface import Surface
 from .data import FOOTWORK, SPAR_MODES
-from .controls import label
+from .controls import label, label_key, vs_help
 from .damage import draw_doll
 from .fighter_gfx import draw_fighter, draw_xray
 from .people import REF_LOOK, draw_person, person_pose
@@ -162,8 +162,9 @@ class MatchView:
                 fr.text(c, r, text, col, None, True)
         dr = HUD_TOP + getattr(self, 'doll_rows', 12)
         if dr < rows - HUD_BOT:
-            fr.text(2, dr, "TÚ" if not self.demo else self.p.short[:8], C_RED, None, True)
-            lab = self.c.short[:10]
+            me = "J1" if self.versus else ("TÚ" if not self.demo else self.p.short[:8])
+            fr.text(2, dr, me, C_RED, None, True)
+            lab = ("J2 " if self.versus else "") + self.c.short[:10]
             fr.text(cols - len(lab) - 2, dr, lab, C_BLUE, None, True)
             for f, right in ((self.p, False), (self.c, True)):
                 for i, (txt, col) in enumerate(self.side_status(f)):
@@ -295,6 +296,8 @@ class MatchView:
         kd = f"DERRIBOS {p.kd_total} - {c.kd_total}"
         fr.text(cols // 2 - len(kd) // 2, 1, kd, C_WHITE, C_HUD)
         dif = f"CPU: {self.diff_name}" if not self.demo else "DEMO"
+        if self.versus:
+            dif = "2 JUGADORES"
         if self.training:
             dif = f"Modo {self.spar_mode + 1}: {SPAR_MODES[self.spar_mode][0]}"
         fr.text(cols // 2 - len(dif) // 2, 2, dif, C_DIM, C_HUD)
@@ -341,6 +344,12 @@ class MatchView:
         L = label
         if self.demo:
             help_ = f"MODO DEMO  ·  {L('pause')} pausa  ·  Q (en pausa) salir al menú"
+        elif self.versus:
+            page = int(time.monotonic() / 5) % 3
+            help_ = f"J1: {vs_help(0)[page]}   ·   J2: {vs_help(1)[page]}"
+            if len(help_) > cols - 2:
+                who = int(time.monotonic() / 2.5) % 2
+                help_ = f"J{who + 1}: {vs_help(who)[page]}   ·   {L('pause')}/ESC pausa"
         else:
             g = f"{L('guard')} guardia ({'mantener' if self.app.inp.kitty else 'on/off'})"
             page = int(time.monotonic() / 5) % 3
@@ -399,8 +408,10 @@ class MatchView:
             w = 40
             filled = int(w * clamp(k['meter'] / k['need'], 0, 1))
             bar = '█' * filled + '░' * (w - filled)
-            ks = "/".join(label(a) for a in ('jab', 'cross', 'hook', 'upper', 'body', 'slip'))
-            self.ctext_plain(fr, rows - HUD_BOT - 3, f"¡LEVÁNTATE! Machaca {ks}", C_WARN, True)
+            km = self.keymap(f)
+            ks = "/".join(label_key(km(a)) for a in ('jab', 'cross', 'hook', 'upper', 'body', 'slip') if km(a))
+            who = (f"J{1 if f is self.p else 2}, " if self.versus else "")
+            self.ctext_plain(fr, rows - HUD_BOT - 3, f"¡{who}LEVÁNTATE! Machaca {ks}", C_WARN, True)
             self.ctext_plain(fr, rows - HUD_BOT - 2, f"[{bar}]", 0xFF8C42)
 
     def ctext_plain(self, fr, y, text, col, bold=False):
@@ -474,9 +485,11 @@ class MatchView:
             title = "¡EMPATE!"
             col = C_GOLD
         else:
-            youwin = win is p and not self.demo
+            youwin = win is p and not self.demo and not self.versus
             title = f"GANADOR: {win.prof.name.upper()}" + ("  —  ¡GANASTE!" if youwin else "")
-            col = C_GOOD if youwin else (C_BAD if not self.demo else C_GOLD)
+            if self.versus:
+                title += f"  —  ¡GANA EL J{1 if win is p else 2}!"
+            col = C_GOOD if youwin else (C_BAD if not (self.demo or self.versus) else C_GOLD)
         self.ctext(fr, y0 + 1, title, col, True)
         t = int(res['time'])
         how = f"{res['method']}"
@@ -568,8 +581,14 @@ class MatchView:
         ]
         if self.training:
             lines.insert(-1, "ENTRENAMIENTO: 1 costal · 2 sparring defensivo · 3 sparring activo")
+        if self.versus:
+            lines = (["JUGADOR 1 (rojo)"] + vs_help(0) + ["", "JUGADOR 2 (azul)"] + vs_help(1) +
+                     ["", "En una laptop, el J2 usa los números de arriba en vez del teclado numérico",
+                      "Esquivar abre el contragolpe · más de 2 amarres por round es falta", "",
+                      f"[{L('pause')}/ESC] Continuar     [Q] Abandonar al menú"])
         x0, y0, w = self.panel(fr, 84, len(lines) + 5)
         self.ctext(fr, y0 + 1, "PAUSA", C_GOLD, True)
         for i, l in enumerate(lines):
-            col = C_GOOD if l.startswith('[') else (C_GOLD if l.startswith(('JUEGO', 'Ej.', 'ENTRENA')) else C_WHITE)
+            col = C_GOOD if l.startswith('[') else (C_GOLD if l.startswith(('JUEGO', 'Ej.', 'ENTRENA', 'JUGADOR'))
+                                                    else C_WHITE)
             self.ctext(fr, y0 + 3 + i, l, col, l.startswith(('[', 'JUEGO')))

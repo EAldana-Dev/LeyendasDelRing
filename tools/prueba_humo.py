@@ -672,6 +672,10 @@ def prueba_promesa(sizes):
         c['event'] = None
         c['injury'] = 0
     check('hook' in c['known'], "aprendió el gancho")
+    c['lessons'] = P.LESSONS_PER_FIGHT
+    ok, why = P.can_do(c, 'learn')
+    check(not ok and 'pelea' in why, "máximo de lecciones entre peleas")
+    c['lessons'] = 0
 
     # simular sparring y lección de esquiva
     for act in ('spar', 'weights', 'rest', 'press', 'work'):
@@ -741,12 +745,14 @@ def prueba_promesa(sizes):
     check(m.p.prof.locked and 'upper' in m.p.prof.locked, "en la pelea, el uppercut sigue bloqueado")
     run(app, 30 * 8, {5: ['enter'], 150: [K('upper')], 160: [K('jab')]}, sizes=sizes, every=30)
     w0, pts0 = c['w'], c['pts']
+    c['lessons'] = 2
     m.finish('KO', m.p, m.c)
     run(app, 400, {3: ['enter']}, until=lambda: m.phase == 'over')
     run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
     sc = app.scene
     check(isinstance(sc, PromesaScene) and c['w'] == w0 + 1 and c['pts'] > pts0, f"victoria: {P.record(c)}")
     check(c['fight'] is None and c['log'], "queda en el historial")
+    check(c['lessons'] == 0, "la pelea le devuelve las lecciones")
     check('debut' in records.load_stats()['logros'], "logro: debut soñado")
 
     # pelea por el título contra la leyenda y retiro

@@ -87,6 +87,8 @@ class PromesaScene:
         if f and f['weeks'] <= 0:
             out.append(('fight', f"¡A LA PELEA! vs {P.opp_boxer(c, f['opp']).short}"))
         for a, name, _, _, inter in P.ACTIVITIES:
+            if a == 'learn' and P.learnable(c):
+                name += f" ({P.lessons_left(c)}/{P.LESSONS_PER_FIGHT})"
             out.append((a, name + ("  ◆" if inter else "")))
         if f:
             w = f['weeks']

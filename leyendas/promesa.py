@@ -159,7 +159,9 @@ DEFAULTS = dict(v=1, week=0, money=600, fame=0.0, morale=65.0, fatigue=0.0, inju
                 pts=0.0, best_rank=None, log=[], news=[], fight=None, offers=[], event=None, titles=[],
                 defenses=0, champion=False, regional=False, retired=False, uid=0, big_promoter=False,
                 learn={}, staff={'coach': 1, 'fisico': 1, 'medico': 1}, legends_beaten=[], last_result=None,
-                since_fight=0, peak=0.0)
+                since_fight=0, peak=0.0, lessons=0)
+
+LESSONS_PER_FIGHT = 3            # lecciones entre una pelea y la siguiente (el entrenador dosifica)
 
 
 def _fresh(v):
@@ -434,7 +436,7 @@ ACTIVITIES = [
      12, True),
     ('spar', "Sparring", "Esquivas, defensa y contragolpe: sube defensa y mentón", 18, True),
     ('learn', "Aprender un golpe nuevo", "En el costal con tu entrenador: te enseña los pasos (teclas, dos juntas, "
-     "al ritmo, reflejos) y luego lo haces de memoria", 10, True),
+     "al ritmo, reflejos) y luego lo haces de memoria. Máximo 3 lecciones entre pelea y pelea", 10, True),
     ('run', "Correr y acondicionamiento", "Sube la resistencia (y un poco la velocidad)", 14, False),
     ('weights', "Pesas", "Sube la potencia (y un poco el mentón)", 14, False),
     ('rest', "Descansar", "Baja mucho la fatiga, sube el ánimo y sanas más rápido", -30, False),
@@ -455,7 +457,14 @@ def can_do(c, act):
         return False, f"Estás lesionado ({c['injury']} semana{'s' if c['injury'] > 1 else ''}): descansa"
     if act == 'learn' and not learnable(c):
         return False, "Ya sabes todo lo que tu entrenador te puede enseñar"
+    if act == 'learn' and lessons_left(c) <= 0:
+        return False, ("Tu entrenador: «Ya te enseñé suficiente. Primero pon en práctica lo que sabes en una "
+                       "pelea y luego seguimos.» (máximo {} lecciones entre pelea y pelea)".format(LESSONS_PER_FIGHT))
     return True, ""
+
+
+def lessons_left(c):
+    return max(0, LESSONS_PER_FIGHT - c.get('lessons', 0))
 
 
 def sim_activity(c, act, rng, perf=None, drill=None):
@@ -488,6 +497,7 @@ def sim_activity(c, act, rng, perf=None, drill=None):
             c['injury'] = max(c['injury'], rng.randint(1, 2))
             msgs.append("Te abrieron la ceja en el sparring: 1-2 semanas sin entrenar.")
     elif act == 'learn':
+        c['lessons'] = c.get('lessons', 0) + 1
         move = drill.move if drill else c.get('learning') or learnable(c)[0]
         reps = drill.reps if drill else 1.0      # sin el entrenador viéndote se aprende poquito
         if learn_progress(c, move, reps):
@@ -498,6 +508,8 @@ def sim_activity(c, act, rng, perf=None, drill=None):
             msgs.append(f"{move_name(move)}: {c['learn'][move]:g}/{LESSONS[move]['reps']} "
                         f"(te faltan {left:g} repeticiones limpias).")
         gain(c, 'speed', 0.1 * mult)
+        if lessons_left(c) <= 0 and learnable(c):
+            msgs.append("Tu entrenador: «Suficiente por ahora. Pelea y luego te enseño más.»")
     elif act == 'run':
         gain(c, 'stamina', 0.7)
         gain(c, 'speed', 0.15)
@@ -897,6 +909,7 @@ def promesa_register(c, m, rng=None):
         lines.append("Experiencia: " + g)
     c['fatigue'] = max(c['fatigue'], 55.0)
     c['since_fight'] = 0
+    c['lessons'] = 0
     c['peak'] = max(c['peak'], rating(c))
     c['log'].append(dict(opp=ob.short, name=ob.name, res=out, method=method, round=res['round'],
                          title=title or f['label'], week=c['week'], age=age(c), purse=purse))

@@ -26,6 +26,7 @@ class AI:
         self.d = diff
         self.s = STYLES[me.prof.style]
         self.think = 0.5
+        self.break_dirty = None        # en este break, ¿le pega a la mala? (se decide una vez por break)
         self.plan = []
         self.seen = -1
         self.seen_fw = -1
@@ -128,8 +129,11 @@ class AI:
         if self.allowed is not None and k not in self.allowed:
             return False
         m = self.f.match
-        if m is not None and getattr(m, 'break_t', 0) > 0 and random.random() > self.s['dirty']:
-            return False                   # respeta el break... casi siempre
+        if m is not None and getattr(m, 'break_t', 0) > 0:
+            if self.break_dirty is None:
+                self.break_dirty = random.random() < self.s['dirty'] * (0.3 if self.f.fouls else 1.0)
+            return self.break_dirty        # respeta el break... casi siempre
+        self.break_dirty = None
         return True
 
     def update(self, dt):
@@ -286,7 +290,7 @@ class AI:
         m = f.match
         if (m is not None and hasattr(m, 'try_clinch') and f.state == 'idle' and dist < 0.95
                 and (f.health < 30 or f.stamina < 14 or o.sw_t > 0)
-                and (f.clinches_round < 2 or f.health < 15)
+                and (f.clinches_round < 2 or (f.health < 15 and f.fouls == 0))   # con faltas encima, no se arriesga
                 and random.random() < 0.10 * s['clinch'] * (0.6 + d['react'])):
             if m.try_clinch(f):
                 return

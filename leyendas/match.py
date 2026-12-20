@@ -312,6 +312,8 @@ class Match(MatchView):
             ch += 0.010                # el rival se agachó encima del golpe
         if self.ai_controls(att):
             ch += STYLES[att.prof.style]['dirty'] * 0.06
+            if att.fouls >= 2:
+                ch *= 0.3              # ya le quitaron un punto: la CPU se cuida
         return ch
 
     def resolve(self, att, dfn):

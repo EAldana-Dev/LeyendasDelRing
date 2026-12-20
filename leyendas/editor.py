@@ -87,13 +87,32 @@ def _preview_fighter(prof, corner='red'):
     return f
 
 
+def promesa_fields():
+    """Campos del editor para crear una promesa: sin atributos (se ganan entrenando), con talento."""
+    from .promesa import TALENTS
+    out = []
+    for f in FIELDS:
+        if f[2] == 'stat':
+            continue
+        if f[0] == '_h' and f[1] == "ATRIBUTOS":
+            out.append(('_h', "TALENTO", 'header', None))
+            out.append(('talent', "Talento", 'choice', list(TALENTS)))
+            continue
+        out.append(f)
+    return out
+
+
 class EditorScene:
-    def __init__(self, app, prof=None):
+    def __init__(self, app, prof=None, promesa=False):
         self.app = app
+        self.promesa = promesa
+        self.fields = promesa_fields() if promesa else FIELDS
         self.is_new = prof is None
         self.d = boxer_to_dict(prof or default_custom())
         if self.is_new:
             self.d['desc'] = ''          # si la dejas vacía, se escribe sola al guardar
+        if promesa:
+            self.d.update(name="Nuevo Boxeador", short="NUEVO", nick="La Promesa", talent='pegador')
         self.sel = 1
         self.top = 0
         self.t = 0.0
@@ -119,11 +138,11 @@ class EditorScene:
         return sum(int(self.d[k]) for k in STAT_KEYS)
 
     def move(self, step):
-        n = len(FIELDS)
+        n = len(self.fields)
         i = self.sel
         for _ in range(n):
             i = (i + step) % n
-            if FIELDS[i][2] != 'header':
+            if self.fields[i][2] != 'header':
                 self.sel = i
                 return
 
@@ -155,6 +174,10 @@ class EditorScene:
         if not self.d.get('short', '').strip():
             self.d['short'] = self.d['name'].split()[-1]
         self.d['short'] = self.d['short'].upper()
+        if self.promesa:
+            d = boxer_to_dict(self.prof())
+            d['id'] = 'promesa'
+            return ('promesa_new', d, self.d.get('talent'))
         if not self.d.get('id'):
             self.d['id'] = new_id()
         lst = list(customs())
@@ -176,7 +199,7 @@ class EditorScene:
         self.t += dt
         if inp.pressed('ctrl-c'):
             return 'quit'
-        key, label, kind, extra = FIELDS[self.sel]
+        key, label, kind, extra = self.fields[self.sel]
         if self.editing:
             if inp.pressed('enter', 'esc', 'tab', 'up', 'down'):
                 self.editing = False
@@ -199,7 +222,7 @@ class EditorScene:
                     self.rebuild()
             return None
         if inp.pressed('esc'):
-            return ('roster', "")
+            return 'menu' if self.promesa else ('roster', "")
         if inp.pressed('w', 'up'):
             self.move(-1)
             self.note = ""
@@ -219,7 +242,7 @@ class EditorScene:
             elif key == '_save':
                 return self.save()
             elif key == '_cancel':
-                return ('roster', "")
+                return 'menu' if self.promesa else ('roster', "")
         if inp.pressed('r') and kind != 'text':
             self.randomize_look()
         # vista previa: lanza golpes de vez en cuando
@@ -259,6 +282,9 @@ class EditorScene:
         if kind == 'text':
             return v or ''
         if kind == 'choice':
+            if key == 'talent':
+                from .promesa import TALENTS
+                return TALENTS[v][0]
             return STYLES[v]['label'] if key == 'style' else HAIR_NAMES.get(v, v)
         if kind == 'num':
             if key == 'height':
@@ -287,7 +313,7 @@ class EditorScene:
         cv.tint_ellipse(px, feet, 0.5 * ppm, 0.12 * ppm, k=0.5)
         draw_fighter(cv, self.f, px, feet, ppm)
         fr.blit(cv, 0, 0)
-        title = "CREAR BOXEADOR" if self.is_new else "EDITAR BOXEADOR"
+        title = "CREA TU PROMESA" if self.promesa else ("CREAR BOXEADOR" if self.is_new else "EDITAR BOXEADOR")
         fr.text(px - len(title) // 2, 1, title, C_GOLD, None, True)
         name = (self.d.get('name') or "Sin nombre").upper()
         fr.text(px - len(name) // 2, rows - 3, name, C_RED, None, True)
@@ -306,7 +332,7 @@ class EditorScene:
         if self.sel >= self.top + vis:
             self.top = self.sel - vis + 1
         left = STAT_BUDGET - self.used()
-        for i, (key, label, kind, extra) in enumerate(FIELDS[self.top:self.top + vis]):
+        for i, (key, label, kind, extra) in enumerate(self.fields[self.top:self.top + vis]):
             k = self.top + i
             y = y0 + 1 + i
             sel = k == self.sel
@@ -353,13 +379,20 @@ class EditorScene:
             hint, col = self.note, (C_BAD if "No " in self.note or "Ponle" in self.note or "Ya " in self.note
                                     else C_INFO)
         else:
-            k = FIELDS[self.sel][2]
+            k = self.fields[self.sel][2]
             hint = ("ENTER escribir" if k == 'text' else "A/D cambiar") + " · W/S campo · R azar · ESC salir"
             col = C_DIM
         fr.text(x0 + w // 2 - len(hint) // 2, y0 + h - 1, hint[:w], col, C_PANEL)
-        if FIELDS[self.sel][0] == 'style':
+        if self.fields[self.sel][0] == 'style':
             desc = STYLE_DESC.get(self.d['style'], '')
             fr.text(x0 + 2, y0 + h, desc[:w - 2], C_INFO, None)
+        elif self.fields[self.sel][0] == 'talent':
+            from .promesa import TALENTS
+            name, stat, desc = TALENTS[self.d['talent']]
+            fr.text(x0 + 2, y0 + h, f"{desc}. Empieza más alto y lo entrenas más rápido."[:w - 2], C_INFO, None)
+        if self.promesa:
+            txt = "Empiezas con 19 años y todo por aprender"
+            fr.text(px - len(txt) // 2, 2, txt, C_DIM, None)
 
 
 class RosterScene:

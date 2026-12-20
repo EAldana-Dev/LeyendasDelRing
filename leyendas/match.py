@@ -47,8 +47,11 @@ PENALTY_BANNER = {'warning': ("ADVERTENCIA", C_WARN), 'deduct': ("-1 PUNTO", C_B
 
 class Match(MatchView):
     def __init__(self, app, p_prof, c_prof, rounds, round_len, diff_idx, demo=False, career=False,
-                 training=False, title=None, tourney=False):
+                 training=False, title=None, tourney=False, drill=None, back=None):
         self.app = app
+        self.drill = drill             # sesión de gimnasio o registro de golpes (modo promesa)
+        self.back = back               # escena a la que se vuelve al terminar (modo promesa)
+        self.locked_t = 0.0
         self.demo = demo
         self.career = career
         self.tourney = tourney
@@ -115,8 +118,8 @@ class Match(MatchView):
             self.rounds = 1
             self.clock = 0.0
             self.phase = 'fight'
-            self.set_spar_mode(0)
-            self.set_banner("ENTRENAMIENTO", C_GOLD, 1.6)
+            self.set_spar_mode(drill.spar_mode if drill else 0)
+            self.set_banner(drill.title if drill else "ENTRENAMIENTO", C_GOLD, 1.6)
         self.reset_positions()
 
     # ── utilidades ────────────────────────────────────────────────────────
@@ -189,6 +192,8 @@ class Match(MatchView):
 
     def on_foot(self, f):
         """Empieza un movimiento de pies: polvo en los pies y el nombre flotando."""
+        if self.drill and f is self.p:
+            self.drill.event('foot', self, kind=f.fw)
         if self.arena is None:
             return
         sx, sy, ppm = self.arena.proj(f.x, f.z)
@@ -248,6 +253,8 @@ class Match(MatchView):
                 dfn.counter_t = 0.75
                 hx, hy = self.point(dfn, 'head')
                 self.float_text("¡FALLÓ!", hx, hy - 10, C_INFO)
+                if self.drill and dfn is self.p:
+                    self.drill.event('whiff', self)
                 if self.is_human(dfn):
                     self.msg("¡Lo hiciste fallar con los pies! Contragolpea YA", C_GOOD, 1.6)
                 return
@@ -261,6 +268,8 @@ class Match(MatchView):
             self.float_text("ESQUIVA", hx, hy - 6, C_INFO)
             if self.narr.chance(0.35):
                 self.say('slip', dfn, att)
+            if self.drill and dfn is self.p:
+                self.drill.event('slip', self)
             if dfn is self.p and not self.demo:
                 self.msg("¡ESQUIVA! Contragolpea YA (bonus de daño)", C_GOOD, 1.6)
             else:
@@ -275,6 +284,9 @@ class Match(MatchView):
             self.commit_foul(att, dfn, 'low')
             return
         dmg = p['dmg'] * DMG_SCALE * att.power_mult * att.dmg_mult * dfn.chin_mult * att.fatigue()
+        skill = getattr(att.prof, 'skill', None)
+        if skill is not None:
+            dmg *= 0.80 + 0.065 * skill.get(att.cur, 0.0)     # técnica del golpe (modo promesa)
         if att.weak:
             dmg *= 0.6
         counter = dfn.state == 'punch' and dfn.phase in ('startup', 'active')
@@ -389,7 +401,7 @@ class Match(MatchView):
         if cb[1] in (3, 5, 8):
             self.say('combo', att, dfn, n=cb[1])
             self.cheer(0.25)
-        if self.training and att is self.p:
+        if (self.training or self.drill) and att is self.p:
             tags = []
             if counter:
                 tags.append("CONTRA")
@@ -401,6 +413,10 @@ class Match(MatchView):
                 tags.append("ATRAVESÓ LA GUARDIA")
             self.last_hit = dict(name=p['name'], dmg=dmg, tags=tags)
             self.train_dmg.append((self.clock, dmg))
+            if self.drill:
+                self.drill.event('land', self, kind=att.cur, dmg=dmg, tags=tags)
+        if self.drill and dfn is self.p:
+            self.drill.event('hit_taken', self, dmg=dmg)
         if counter:
             self.float_text("¡CONTRA!", hx, hy - 10, C_GOLD)
         elif side and not bonus:
@@ -906,20 +922,34 @@ class Match(MatchView):
             f.guard_on = inp.held(key('guard'))
         elif inp.pressed(key('guard')):
             f.guard_on = not f.guard_on
+        locked = getattr(f.prof, 'locked', None) or ()
         for a in FOOT_ACTIONS:
             if inp.pressed(key(a)):
-                f.request(a, (mx, mz))
+                if a in locked:
+                    self.locked_msg(a)
+                else:
+                    f.request(a, (mx, mz))
         for a in PUNCH_ACTIONS:
             if inp.pressed(key(a)):
-                f.request(a)
+                if a in locked:
+                    self.locked_msg(a)
+                else:
+                    f.request(a)
         if inp.pressed(key('slip')):
-            f.try_slip()
+            if 'slip' in locked:
+                self.locked_msg('slip')
+            else:
+                f.try_slip()
         if inp.pressed(key('clinch')):
             self.try_clinch(f)
         if inp.pressed(key('wind')):
             self.second_wind(f)
         if f.no_air > 0.85:
             self.msg("¡SIN AIRE! Respira: aléjate y guarda energía", C_WARN, 1.2)
+
+    def locked_msg(self, a):
+        name = PUNCHES[a]['name'] if a in PUNCHES else (FOOTWORK[a]['name'] if a in FOOTWORK else "la esquiva")
+        self.msg(f"Todavía no sabes {name.lower()}: apréndelo en el gimnasio", C_DIM, 1.4)
 
     def step(self, dt, inp):
         if self.ai_p:
@@ -1366,6 +1396,10 @@ class Match(MatchView):
                 from .replays import save_replay
                 self.replay_note = "Repetición guardada" if save_replay(self) else "No se pudo guardar"
                 return None
+            if self.back:
+                if inp.pressed('enter', ' ', 'esc', 'm'):
+                    return self.back
+                return None
             if self.career or self.tourney:
                 if inp.pressed('enter', ' ', 'esc', 'm'):
                     return 'career' if self.career else 'tourney'
@@ -1390,7 +1424,17 @@ class Match(MatchView):
             if self.corner.update(dt, inp) == 'done':
                 self.next_round()
             return None
-        if self.training:
+        if self.training and self.drill:
+            self.drill.update(dt)
+            if self.drill.done:
+                for f in (self.p, self.c):
+                    f.mx = f.mz = 0
+                    f.update(dt, self.c if f is self.p else self.p, self)
+                self.tick_fx(dt)
+                if inp.pressed('enter', ' '):
+                    return self.back
+                return None
+        elif self.training:
             for i, k in enumerate(('1', '2', '3')):
                 if inp.pressed(k):
                     self.set_spar_mode(i)

@@ -13,6 +13,7 @@ from .fighter_gfx import draw_fighter
 from .people import REF_LOOK, draw_person
 from .match import Match
 from .career import career_record, career_tag, load_career
+from .promesa import load_promesa, record as promesa_record, rank_text
 from .controls import label as L
 from . import records
 from .achievements import achievement_rows
@@ -81,6 +82,8 @@ class MainMenu:
         self.sel = 0
         self.panel = None            # None, 'howto', 'credits', 'stats', 'confirm_new'
         self.saved = load_career()
+        self.prom = load_promesa()
+        self.kind_sel = 1
         self.bg_match = None
         self.new_bg_match()
 
@@ -93,9 +96,12 @@ class MainMenu:
 
     def items(self):
         out = [('quick', "PELEA RÁPIDA")]
+        if self.prom and not self.prom['retired']:
+            pr = self.prom
+            out.append(('promesa', f"CONTINUAR PROMESA  ({pr['me']['short']} · {promesa_record(pr)} · {rank_text(pr)})"))
         if self.saved:
             b = BOXERS[self.saved['boxer']]
-            out.append(('continue', f"CONTINUAR CARRERA  ({b.short} · {career_tag(self.saved)})"))
+            out.append(('continue', f"CONTINUAR LEYENDA  ({b.short} · {career_tag(self.saved)})"))
         out.append(('new', "NUEVA CARRERA"))
         t = getattr(self.app, 'tourney', None)
         if tourney_active(t):
@@ -124,6 +130,35 @@ class MainMenu:
             if inp.pressed('n', 'esc', 'backspace'):
                 self.panel = None
             return None
+        if self.panel == 'confirm_promesa':
+            if inp.pressed('s', 'y', 'enter'):
+                self.panel = None
+                return 'promesa_create'
+            if inp.pressed('n', 'esc', 'backspace'):
+                self.panel = None
+            return None
+        if self.panel == 'new_kind':
+            if inp.pressed('w', 'up', 'a', 'left', 's', 'down', 'd', 'right'):
+                self.kind_sel = 1 - self.kind_sel
+            pick = None
+            if inp.pressed('l'):
+                pick = 0
+            elif inp.pressed('p'):
+                pick = 1
+            elif inp.pressed('enter', ' '):
+                pick = self.kind_sel
+            if inp.pressed('esc', 'backspace'):
+                self.panel = None
+            elif pick == 0:
+                self.panel = 'confirm_new' if self.saved else None
+                if not self.saved:
+                    return 'career_pick'
+            elif pick == 1:
+                active = self.prom and not self.prom['retired']
+                self.panel = 'confirm_promesa' if active else None
+                if not active:
+                    return 'promesa_create'
+            return None
         if self.panel:
             if inp.pressed('enter', 'esc', ' ', 'backspace'):
                 self.panel = None
@@ -143,11 +178,11 @@ class MainMenu:
                 return 'quick'
             if act == 'continue':
                 return 'career'
+            if act == 'promesa':
+                return 'promesa'
             if act == 'new':
-                if self.saved:
-                    self.panel = 'confirm_new'
-                    return None
-                return 'career_pick'
+                self.panel = 'new_kind'
+                return None
             if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays'):
                 return act
             if act in ('stats', 'logros'):
@@ -220,6 +255,19 @@ class MainMenu:
             self.draw_stats(fr)
         elif self.panel == 'logros':
             self.draw_achievements(fr)
+        elif self.panel == 'new_kind':
+            self.draw_new_kind(fr)
+        elif self.panel == 'confirm_promesa':
+            pw, ph = 60, 7
+            px0, py0 = cols // 2 - pw // 2, rows // 2 - ph // 2
+            self.box(fr, px0, py0, pw, ph)
+            pr = self.prom
+            l1 = "¿Empezar una promesa nueva?"
+            l2 = f"Se borra la actual ({pr['me']['short']} · {promesa_record(pr)})"
+            l3 = "[S] Sí, empezar de cero     [N] No"
+            fr.text(cols // 2 - len(l1) // 2, py0 + 2, l1, C_GOLD, C_PANEL, True)
+            fr.text(cols // 2 - len(l2) // 2, py0 + 3, l2, C_WARN, C_PANEL)
+            fr.text(cols // 2 - len(l3) // 2, py0 + 5, l3, C_GOOD, C_PANEL, True)
         elif self.panel == 'confirm_new':
             pw, ph = 56, 7
             px0, py0 = cols // 2 - pw // 2, rows // 2 - ph // 2
@@ -231,6 +279,29 @@ class MainMenu:
             fr.text(cols // 2 - len(l1) // 2, py0 + 2, l1, C_GOLD, C_PANEL, True)
             fr.text(cols // 2 - len(l2) // 2, py0 + 3, l2, C_WARN, C_PANEL)
             fr.text(cols // 2 - len(l3) // 2, py0 + 5, l3, C_GOOD, C_PANEL, True)
+
+    def draw_new_kind(self, fr):
+        cols, rows = fr.cols, fr.rows
+        opts = [
+            ("LEYENDA", "Elige a una leyenda ya hecha y sube una escalera de 8 rivales",
+             "hasta el título. Directo a pelear."),
+            ("PROMESA", "Empiezas de cero con 19 años: aprendes cada golpe, entrenas en el",
+             "costal, tomas decisiones, das conferencias y subes en el ranking."),
+        ]
+        pw, ph = 76, 14
+        px0, py0 = cols // 2 - pw // 2, rows // 2 - ph // 2
+        self.box(fr, px0, py0, pw, ph)
+        t = "NUEVA CARRERA: ¿CÓMO QUIERES EMPEZAR?"
+        fr.text(cols // 2 - len(t) // 2, py0 + 1, t, C_GOLD, C_PANEL, True)
+        for i, (name, d1, d2) in enumerate(opts):
+            sel = i == self.kind_sel
+            y = py0 + 3 + i * 4
+            line = f"» [{name[0]}] {name} «" if sel else f"  [{name[0]}] {name}"
+            fr.text(px0 + 4, y, line, C_GOLD if sel else C_WHITE, C_PANEL, True)
+            fr.text(px0 + 8, y + 1, d1, C_WHITE if sel else C_DIM, C_PANEL)
+            fr.text(px0 + 8, y + 2, d2, C_WHITE if sel else C_DIM, C_PANEL)
+        h = "W/S elegir · ENTER aceptar · ESC volver"
+        fr.text(cols // 2 - len(h) // 2, py0 + ph - 2, h, C_GOOD, C_PANEL)
 
     def box(self, fr, x0, y0, w, h):
         for y in range(y0, y0 + h):

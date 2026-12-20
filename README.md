@@ -34,7 +34,15 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 - **Pelea rápida**: 21 leyendas (Ali, Tyson, Chávez, Canelo, Mayweather, Pacquiao, Fury, Usyk, Márquez, Leonard, Durán, Hagler, Frazier, Foreman, Holyfield, Lewis, De La Hoya, Morales, Golovkin, Inoue y Salvador Sánchez) más los que crees; 3/6/12 rounds y 4 dificultades.
 - **Crear boxeador**: nombre, apodo, país, estilo, estatura, alcance, complexión, 44 puntos para repartir en 5 atributos, piel, cabello, barba, bigote y los colores del short, los guantes, las botas y las calcetas, con vista previa en vivo. Tus boxeadores aparecen en todos los modos.
 - **Torneo de 8**: eliminación directa (cuartos a 3 rounds, semifinal a 4 y final a 6); las demás peleas del cuadro se simulan según el nivel de cada boxeador.
-- **Carrera**: escalera de 8 rivales hasta el título; después vienen las defensas contra retadores. Si pierdes el título, te toca la revancha. Cada victoria da puntos de campamento (KO = 2) para subir atributos, y el historial guarda todas las peleas.
+- **Carrera de PROMESA** (la más completa): creas a tu boxeador con un *talento* (pegador nato, manos rápidas, mentón de hierro, pulmón de acero o escurridizo) y empiezas a los 19 años, con todo por aprender. Cada acción es una semana:
+  - **Gimnasio** ◆: costal (tu entrenador pide combinaciones y tú las conectas) o sparring (esquivas, contras y lo haces fallar), jugando tú o simulando la semana (rinde menos);
+  - **Aprender golpes**: solo sabes jab, recto y jab al cuerpo. El gancho, el uppercut, los golpes al cuerpo, la esquiva y el juego de pies se aprenden en lecciones; cada golpe tiene su **técnica** (0-5), que da más daño y gasta menos aire;
+  - correr, pesas, descansar, prensa y redes (fama y patrocinios) o trabajar medio tiempo;
+  - **fatiga, ánimo y lesiones**: llegar agotado o desanimado a la pelea te quita atributos ese día;
+  - **ofertas del promotor** (cómoda, pareja o de riesgo), **conferencia de prensa** antes de cada pelea (respetuoso, confiado o provocador), **eventos con decisiones** (fiestas, patrocinadores, lesiones, la familia, peleas de reemplazo, dar el peso…);
+  - **ranking vivo** de tu división (los 24 rivales también pelean entre ellos), título regional, **título mundial contra una leyenda**, defensas y **superpeleas** contra otras leyendas;
+  - **dinero y equipo de trabajo** (entrenador, preparador físico, médico), **edad** (después de los 32 los años pesan) y **retiro** con tu legado y el Salón de la Fama.
+- **Carrera de LEYENDA**: escalera de 8 rivales hasta el título; después vienen las defensas contra retadores. Si pierdes el título, te toca la revancha. Cada victoria da puntos de campamento (KO = 2) para subir atributos, y el historial guarda todas las peleas.
 - **Entrenamiento**: costal, sparring defensivo o sparring activo (teclas 1/2/3), con el alcance de cada golpe, la ventana de contragolpe, el último golpe y el daño de los últimos 10 s.
 - **Reglas**:
   - golpes bajos, pegar en el break y amarrar demasiado son falta (advertencia → −1 → −1 → descalificación);
@@ -44,7 +52,7 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 - **Segundo aire**: una vez por pelea, con la salud por debajo de 25.
 - **Narrador**, público que se levanta con los derribos y las rachas, **tarjetas round por round** al final (tecla T) y **estadísticas globales** en el menú.
 - **Sonido**: campana, golpes, la lona y el público. Los efectos se generan con Python la primera vez y suenan con `paplay`, `pw-play` o `aplay`; si no hay ninguno, la campana usa el pitido de la terminal.
-- **18 logros** (KO en el primer round, ganar sin ir a la lona, remontar con el segundo aire, campeón, torneo…) con aviso en pantalla.
+- **23 logros** (KO en el primer round, ganar sin ir a la lona, remontar con el segundo aire, campeón, torneo…) con aviso en pantalla.
 - **Repeticiones**: los KO se pueden guardar y volver a ver desde el menú.
 
 ## Estructura
@@ -72,7 +80,9 @@ leyendas/
   sound.py             efectos de sonido generados y su reproducción
   corner.py            la esquina entre rounds
   select_scene.py career.py menu.py options.py   pantallas
-  editor.py            crear y editar boxeadores
+  editor.py            crear y editar boxeadores (y crear tu promesa)
+  promesa.py           carrera de promesa: semanas, gimnasio, golpes, ranking, ofertas, prensa, eventos, retiro
+  promesa_scene.py     pantalla de la carrera de promesa
   tournament.py        torneo de 8
   replays.py           repeticiones guardadas
   records.py           estadísticas globales

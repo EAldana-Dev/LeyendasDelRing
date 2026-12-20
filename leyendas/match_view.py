@@ -170,7 +170,9 @@ class MatchView:
                     if dr + 1 + i < rows - HUD_BOT:
                         fr.text(cols - len(txt) - 2 if right else 2, dr + 1 + i, txt, col, None, True)
         self.draw_narrator(fr)
-        if self.training:
+        if self.training and self.drill and self.drill.visible:
+            self.drill.draw(fr, self)
+        elif self.training:
             self.draw_training_panel(fr)
         self.draw_bottom(fr)
         if self.phase == 'intro' and self.round == 1 and self.pt < 2.6:

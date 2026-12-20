@@ -292,7 +292,214 @@ def main():
     old = career.load_career()
     check(old and old['boxer'] == 0 and old['ladder'] == list(range(1, 9)), "carrera vieja sin ids carga igual")
 
+    prueba_promesa(sizes)
+
     print(f"\nTodo bien. (archivos temporales en {TMP})")
+
+
+def prueba_promesa(sizes):
+    from leyendas import promesa as P
+    from leyendas.promesa_scene import PromesaScene
+
+    print("Promesa: crear, gimnasio, lección, ofertas, prensa, pelea, eventos y retiro:")
+    random.seed(11)
+    app = App(None)
+    items = [a for a, _ in app.scene.items()]
+    app.scene.sel = items.index('new')
+    run(app, 12, {8: ['enter']}, sizes=sizes, every=3)
+    check(app.scene.panel == 'new_kind', "elegir tipo de carrera")
+    run(app, 6, {2: ['p']}, sizes=sizes, every=1)
+    ed = app.scene
+    check(type(ed).__name__ == 'EditorScene' and ed.promesa, "editor de promesa (sin atributos)")
+    check(not any(f[2] == 'stat' for f in ed.fields) and any(f[0] == 'talent' for f in ed.fields), "con talento")
+    ed.sel = next(i for i, f in enumerate(ed.fields) if f[0] == 'talent')
+    run(app, 6, {2: ['d']}, sizes=sizes, every=1)
+    ed.sel = next(i for i, f in enumerate(ed.fields) if f[0] == '_save')
+    run(app, 6, {2: ['enter']}, sizes=sizes, every=1)
+    sc = app.scene
+    check(isinstance(sc, PromesaScene) and sc.panel == 'result', "empieza la promesa con la bienvenida")
+    c = app.promesa
+    check(c['talent'] == 'rapido' and c['stats']['speed'] > c['stats']['power'], "el talento sube su atributo")
+    check(os.path.exists(P.PROMESA_PATH), "promesa.json guardado")
+    run(app, 4, {1: ['enter']})
+    for panel in ('tech', 'ranking', 'team', 'history', 'offers'):
+        acts = [a for a, _ in sc.items()]
+        sc.sel = acts.index(panel)
+        run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+        check(sc.panel == panel, f"panel {panel}")
+        run(app, 3, {1: ['esc']})
+        sc.panel = None
+        c['event'] = None
+
+    # semana simulada
+    w0, s0 = c['week'], c['stats']['stamina']
+    sc.sel = [a for a, _ in sc.items()].index('run')
+    run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+    check(c['week'] == w0 + 1 and c['stats']['stamina'] > s0, "correr: pasa una semana y sube la resistencia")
+    sc.panel = None
+    c['event'] = None
+
+    # costal interactivo
+    sc.sel = [a for a, _ in sc.items()].index('bag')
+    run(app, 6, {1: ['enter'], 3: ['enter']}, sizes=sizes, every=1)
+    m = app.scene
+    check(isinstance(m, Match) and m.training and m.drill and m.drill.kind == 'bag', "entra al costal")
+    K = controls.key
+    keys = [K('jab'), K('cross'), K('jab'), K('bjab'), K('hook'), K('upper')]
+    for _ in range(10):                  # el costal se aleja con los golpes: vuelve a acercarte
+        m.p.x, m.p.z, m.c.x, m.c.z = 2.5, 2.2, 3.1, 2.2
+        run(app, 150, {i: [keys[(i // 12) % len(keys)]] for i in range(0, 150, 12) if i < 80}, sizes=sizes, every=40)
+    check(m.drill.done and sum(m.drill.landed.values()) > 5, f"sesión de costal: {m.drill.summary()}")
+    check('hook' not in m.drill.landed, "el gancho está bloqueado hasta aprenderlo")
+    sk0 = c['skill']['jab']
+    run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+    check(isinstance(app.scene, PromesaScene) and c["skill"]["jab"] > sk0, "la técnica del jab sube")
+    sc = app.scene
+    sc.panel = None
+    sc.t = 1.0
+    c['event'] = None
+
+    # lección: gancho (una o dos sesiones)
+    for _ in range(3):
+        if 'hook' in c['known']:
+            break
+        sc.sel = [a for a, _ in sc.items()].index('learn')
+        run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+        check(sc.panel == 'learn_pick', "elegir qué aprender")
+        sc.psel = P.learnable(c).index('hook')
+        run(app, 6, {1: ['enter'], 3: ['enter']}, sizes=sizes, every=1)
+        m = app.scene
+        check(isinstance(m, Match) and m.drill.move == 'hook', "lección de gancho")
+        for _ in range(10):
+            m.p.x, m.p.z, m.c.x, m.c.z = 2.5, 2.2, 3.1, 2.2
+            run(app, 150, {i: [K('hook')] for i in range(0, 150, 12)}, sizes=sizes, every=40)
+        run(app, 4, {1: ['enter']})
+        sc = app.scene
+        sc.panel = None
+        sc.t = 1.0
+        c['event'] = None
+        c['injury'] = 0
+    check('hook' in c['known'], "aprendió el gancho")
+
+    # simular sparring y lección de esquiva
+    for act in ('spar', 'weights', 'rest', 'press', 'work'):
+        c['injury'] = 0
+        sc.sel = [a for a, _ in sc.items()].index(act)
+        run(app, 6, {1: ['enter'], 3: ['s']}, sizes=sizes, every=1)
+        sc.panel = None
+        c['event'] = None
+    check(c['week'] >= 8, f"semana {c['week']}")
+
+    # eventos: todos se pueden resolver
+    rng = random.Random(4)
+    c['fame'] = 40
+    c['fight'] = None
+    P.refresh_offers(c, rng)
+    off0 = dict(c['offers'][0])
+    for fn, cond, _ in P.EVENTS:
+        for opt in range(3):
+            if fn is P._ev_weight or fn is P._ev_trash:
+                c['fight'] = dict(off0, weeks=2)
+            else:
+                c['fight'] = None
+            ev = fn(c, rng)
+            if not ev or opt >= len(ev['opts']):
+                continue
+            c['event'] = ev
+            sc.open('event')
+            sc.psel = opt
+            for cols, rows in sizes:
+                app.frame(cols, rows)
+            run(app, 3, {1: ['enter']})
+            check(c['event'] is None and sc.panel == 'result', f"evento {ev['id']}, opción {opt + 1}")
+            sc.panel = None
+    c['fight'] = None
+    c['injury'] = 0
+    c['money'] = 20000
+    c['event'] = None
+
+    # equipo de trabajo
+    sc.sel = [a for a, _ in sc.items()].index('team')
+    run(app, 4, {1: ['enter'], 2: ['enter']}, sizes=sizes, every=1)
+    check(c['staff']['coach'] == 2, "contrata un mejor entrenador")
+    sc.panel = None
+
+    # firmar una pelea y llegar a la semana de pelea
+    P.refresh_offers(c, rng)
+    sc.sel = [a for a, _ in sc.items()].index('offers')
+    run(app, 4, {1: ['enter'], 2: ['enter']}, sizes=sizes, every=1)
+    check(c['fight'] is not None, "pelea firmada")
+    sc.panel = None
+    for _ in range(10):
+        if c['fight'] and c['fight']['weeks'] <= 0:
+            break
+        c['injury'] = 0
+        c['event'] = None
+        sc.sel = [a for a, _ in sc.items()].index('rest')
+        run(app, 3, {1: ['enter']})
+        sc.panel = None
+    c['event'] = None
+    check(c['fight'] and sc.items()[0][0] == 'fight', "semana de pelea: ¡a la pelea!")
+    sc.sel = 0
+    run(app, 6, {1: ['enter']}, sizes=sizes, every=1)
+    check(sc.panel == 'press', "conferencia de prensa")
+    run(app, 6, {1: ['down'], 2: ['down'], 3: ['enter']}, sizes=sizes, every=1)
+    m = app.scene
+    check(isinstance(m, Match) and m.back == 'promesa' and c['fight']['press'] == 'provoca', "provocador y a pelear")
+    check(m.p.prof.locked and 'upper' in m.p.prof.locked, "en la pelea, el uppercut sigue bloqueado")
+    run(app, 30 * 8, {5: ['enter'], 150: [K('upper')], 160: [K('jab')]}, sizes=sizes, every=30)
+    w0, pts0 = c['w'], c['pts']
+    m.finish('KO', m.p, m.c)
+    run(app, 400, {3: ['enter']}, until=lambda: m.phase == 'over')
+    run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+    sc = app.scene
+    check(isinstance(sc, PromesaScene) and c['w'] == w0 + 1 and c['pts'] > pts0, f"victoria: {P.record(c)}")
+    check(c['fight'] is None and c['log'], "queda en el historial")
+    check('debut' in records.load_stats()['logros'], "logro: debut soñado")
+
+    # pelea por el título contra la leyenda y retiro
+    c['event'] = None
+    sc.panel = None
+    c['w'], c['regional'] = 12, True
+    c['pts'] = 400
+    c['injury'] = 0
+    P.refresh_offers(c, rng)
+    check(any(o.get('title') == "TÍTULO MUNDIAL" for o in c['offers']), "oferta por el título mundial")
+    P.accept_offer(c, next(i for i, o in enumerate(c['offers']) if o.get('title') == "TÍTULO MUNDIAL"))
+    c['fight']['weeks'] = 0
+    app.handle('promesa_fight')
+    m = app.scene
+    check(m.rounds == 12 and m.c.prof.id in c['div_legends'], f"título mundial vs {m.c.prof.name}")
+    m.finish('Decisión unánime', m.p, m.c)
+    run(app, 400, {3: ['enter']}, until=lambda: m.phase == 'over')
+    run(app, 4, {1: ['enter']})
+    check(c['champion'] and 'promesa_campeon' in records.load_stats()['logros'], "¡campeón del mundo!")
+    P.refresh_offers(c, rng)
+    check(any(o['label'].startswith("SUPERPELEA") for o in c['offers']), "superpelea contra otra leyenda")
+    sc = app.scene
+    sc.panel = None
+    sc.t = 1.0
+    c['event'] = None
+    for cols, rows in sizes:
+        app.frame(cols, rows)
+    sc.sel = [a for a, _ in sc.items()].index('retire')
+    run(app, 6, {1: ['enter'], 3: ['s']}, sizes=sizes, every=1)
+    check(c['retired'] and sc.panel == 'summary', f"retiro: legado {P.legacy(c)}")
+    run(app, 4, {1: ['enter'], 2: ['esc']})
+    check(type(app.scene).__name__ == 'MainMenu', "vuelve al menú")
+    check(not any(a == 'promesa' for a, _ in app.scene.items()), "ya no aparece 'continuar promesa'")
+
+    # un año entero simulado (edad, división viva, ofertas) sin errores
+    c2 = P.new_promesa(dict(c['me']), 'duro', random.Random(1))
+    r = random.Random(2)
+    for _ in range(80):
+        c2['event'] = None
+        if c2['fight'] and c2['fight']['weeks'] <= 0:
+            c2['fight'] = None
+        P.sim_activity(c2, r.choice([a for a, *_ in P.ACTIVITIES if a != 'learn']), r)
+        P.advance_week(c2, r)
+    check(P.age(c2) == 20 and len(c2['rivals']) == 24, f"80 semanas: {P.age(c2)} años, nivel {P.rating(c2):.1f}")
+
 
 
 if __name__ == '__main__':

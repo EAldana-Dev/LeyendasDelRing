@@ -213,6 +213,9 @@ class Fighter:
     def start_punch(self, kind):
         p = PUNCHES[kind]
         cost = p['cost'] * self.cost_mult * (1.10 if 'press' in self.mods else 1.0)
+        skill = getattr(self.prof, 'skill', None)
+        if skill is not None:
+            cost *= 1.15 - 0.05 * skill.get(kind, 0.0)        # técnica del golpe (modo promesa)
         o = self.opp
         if o is not None and o.ropes and math.hypot(o.x - self.x, o.z - self.z) < 1.4:
             cost *= 1.2           # acorralar cansa: hay que rematar

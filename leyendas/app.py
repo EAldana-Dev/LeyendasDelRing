@@ -14,6 +14,11 @@ from .career import (
     career_fight_params, career_profile, career_register, CareerScene, load_career, new_career, save_career,
 )
 from .menu import MainMenu
+from .promesa import (
+    GymDrill, apply_drill, fight_title, load_promesa, new_promesa, opp_boxer, profile, promesa_register, rival_boxer,
+    save_promesa,
+)
+from .promesa_scene import PromesaScene
 from .options import OptionsScene
 from .editor import EditorScene, RosterScene
 from .replays import ReplayPlayer, ReplaysScene
@@ -41,6 +46,7 @@ class App:
         self.sel_state = None
         self.train_state = None
         self.career = None
+        self.promesa = None
         self.tourney = None
         self.toasts = []             # [texto, segundos restantes] de logros conseguidos
         if demo:
@@ -77,6 +83,24 @@ class App:
         oi, rounds, diff, title = career_fight_params(c)
         self.scene = Match(self, career_profile(c), BOXERS[oi], rounds, 60, diff, career=True, title=title)
 
+    def start_promesa_fight(self):
+        c = self.promesa
+        f = c['fight']
+        tracker = GymDrill(c, 'fight')
+        self.scene = Match(self, profile(c, fight=True), opp_boxer(c, f['opp']), f['rounds'], 60, f['diff'],
+                           title=fight_title(c), drill=tracker, back='promesa')
+
+    def start_promesa_gym(self, kind, move):
+        c = self.promesa
+        drill = GymDrill(c, kind, move)
+        # compañero de gimnasio: el rival de nivel más parecido al tuyo
+        pool = sorted(c['rivals'], key=lambda r: abs(r['pts'] - c['pts']))
+        partner = rival_boxer(pool[0]) if pool else None
+        me = profile(c)
+        if move:
+            me.locked.discard(move)        # en la lección ya lo puedes intentar
+        self.scene = Match(self, me, partner, 1, 0, 1, training=True, drill=drill, back='promesa')
+
     def start_training(self, ip, ic):
         self.train_state = (ip, ic)
         self.scene = Match(self, BOXERS[ip], BOXERS[ic], 1, 0, 1, training=True)
@@ -95,7 +119,9 @@ class App:
             return True
         if res == 'quit':
             return False
-        if isinstance(self.scene, Match) and self.scene.training and res in ('menu', 'quit'):
+        if isinstance(self.scene, Match) and self.scene.back and res == 'menu':
+            res = self.scene.back          # abandonar desde la pausa vuelve a la carrera de promesa
+        if isinstance(self.scene, Match) and self.scene.training and res in ('menu', 'quit', 'promesa'):
             records.add_training_time(self.scene.clock)
         if isinstance(res, tuple) and res[0] == 'start':
             self.start_match(res[1], res[2], res[3])
@@ -117,6 +143,37 @@ class App:
                 self.scene = CareerScene(self, self.career, note)
         elif res == 'career_fight':
             self.start_career_fight()
+        elif res == 'promesa':
+            sc = self.scene
+            lines = None
+            if isinstance(sc, Match) and sc.back == 'promesa' and self.promesa:
+                if sc.training:
+                    lines = [apply_drill(self.promesa, sc.drill)]
+                else:
+                    lines = promesa_register(self.promesa, sc) or [
+                        "Abandonaste la pelea: el promotor la mantiene en pie."]
+            else:
+                self.promesa = load_promesa()
+            if self.promesa is None:
+                self.scene = MainMenu(self)
+            else:
+                self.scene = PromesaScene(self, self.promesa, lines)
+        elif res == 'promesa_create':
+            self.scene = EditorScene(self, None, promesa=True)
+        elif isinstance(res, tuple) and res[0] == 'promesa_new':
+            self.promesa = new_promesa(res[1], res[2])
+            save_promesa(self.promesa)
+            self.scene = PromesaScene(self, self.promesa, [
+                f"¡Bienvenido al gimnasio, {self.promesa['me']['short'].title()}!",
+                "Tienes 19 años, dos guantes y un sueño. Cada acción es una semana.",
+                "Solo sabes tirar jab, recto y jab al cuerpo: lo demás lo aprendes con tu entrenador (APRENDER).",
+                "Entrena en el costal y en el sparring (◆: lo haces tú, o lo simulas), cuida la fatiga y el ánimo,",
+                "firma peleas con el promotor, sube en el ranking... y ve por el título mundial.",
+            ])
+        elif isinstance(res, tuple) and res[0] == 'promesa_gym':
+            self.start_promesa_gym(res[1], res[2])
+        elif res == 'promesa_fight':
+            self.start_promesa_fight()
         elif isinstance(res, tuple) and res[0] == 'tourney_new':
             self.tourney = new_tourney(res[1])
             self.scene = TournamentScene(self, self.tourney)

@@ -28,7 +28,7 @@ PROMESA_PATH = os.path.join(DATA_DIR, 'promesa.json')
 
 STAT_NAMES = {'speed': "Velocidad", 'power': "Potencia", 'chin': "Mentón", 'stamina': "Resistencia",
               'defense': "Defensa"}
-STAT_MAX = 12.0
+STAT_MAX = 11.0                  # las leyendas tienen 7-10: la cima está un poco arriba
 START_STAT = 3.5
 START_AGE = 19
 
@@ -210,6 +210,8 @@ def load_promesa():
             return None
         for k, v in DEFAULTS.items():
             c.setdefault(k, _fresh(v))
+        for k, v in c['stats'].items():          # partidas de antes del tope de 11
+            c['stats'][k] = min(STAT_MAX, v)
         return c
     except (OSError, ValueError, TypeError):
         return None
@@ -367,7 +369,9 @@ def coach_mult(c):
 def gain(c, stat, base):
     """Sube un atributo con rendimientos decrecientes. Devuelve lo que subió."""
     cur = c['stats'][stat]
-    k = max(0.08, 1.3 - cur / 8.5)
+    # cuesta cada vez más: rápido al principio, lentísimo cerca de la cima
+    # (jugando bien llegas a nivel de leyenda hacia los 25 años; simulando, hacia los 29)
+    k = 0.8 * max(0.0, (STAT_MAX - cur) / (STAT_MAX - START_STAT + 0.5)) ** 2.5
     k *= coach_mult(c) * (0.8 + 0.4 * c['morale'] / 100.0)
     if c['fatigue'] > 70:
         k *= 0.6

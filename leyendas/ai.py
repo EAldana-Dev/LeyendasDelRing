@@ -54,7 +54,8 @@ class AI:
             act = o.cur
         if o.fw_id != self.last_fid:
             self.last_fid = o.fw_id
-            act = o.fw + ('+' if o.fw_th > 0 else ('-' if o.fw_th < 0 else ''))
+            if o.fw:                 # (al cambiar de round se borra el movimiento en curso)
+                act = o.fw + ('+' if o.fw_th > 0 else ('-' if o.fw_th < 0 else ''))
         if not act:
             return None, 0.0
         conf = 0.0

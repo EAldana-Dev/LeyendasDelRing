@@ -8,6 +8,7 @@ python3 boxing.py --demo     # CPU vs CPU
 python3 -m leyendas          # lo mismo, como paquete
 python3 build_pyz.py         # crea dist/leyendas_del_ring.pyz (un solo archivo)
 python3 tools/prueba_humo.py # prueba de humo sin pantalla
+python3 tools/equilibrio.py  # cientos de peleas CPU vs CPU: ¿alguna leyenda gana de más?
 ```
 
 Se ve mejor en una terminal de 160x48 o más (el mínimo es 100x30).
@@ -68,6 +69,7 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 boxing.py              lanzador
 build_pyz.py           empaqueta todo en dist/leyendas_del_ring.pyz
 tools/prueba_humo.py   recorre todos los modos y pantallas sin terminal
+tools/equilibrio.py    peleas CPU vs CPU en paralelo y reporte de equilibrio por leyenda y estilo
 leyendas/
   config.py            constantes, colores y rutas
   settings.py          config.json (opciones del jugador)

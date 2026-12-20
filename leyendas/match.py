@@ -10,7 +10,7 @@ import math
 import random
 
 from .config import (
-    C_BAD, C_DIM, C_GOLD, C_GOOD, C_INFO, C_RED, C_WARN, C_WHITE, CUT_DOCTOR, DMG_SCALE, EYE_DOCTOR, LIVER_FULL,
+    C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_INFO, C_RED, C_WARN, C_WHITE, CUT_DOCTOR, DMG_SCALE, EYE_DOCTOR, LIVER_FULL,
     RING_D, RING_MIN, RING_W,
 )
 from .util import angdiff, clamp
@@ -40,6 +40,9 @@ def snap_fighter(f):
     return d
 
 
+INTRO_FULL = 12.6          # duración de la presentación del anunciador
+
+
 FOUL_NAME = {'low': "golpe bajo", 'break': "pegar en el break", 'hold': "amarrar demasiado"}
 PENALTY_BANNER = {'warning': ("ADVERTENCIA", C_WARN), 'deduct': ("-1 PUNTO", C_BAD),
                   'dq': ("DESCALIFICADO", C_RED)}
@@ -53,6 +56,9 @@ class Match(MatchView):
         self.drill = drill             # sesión de gimnasio o registro de golpes (modo promesa)
         self.back = back               # escena a la que se vuelve al terminar (modo promesa)
         self.locked_t = 0.0
+        self.announce = not training         # presentación del anunciador antes del primer round
+        self.ann_stage = -1
+        self.ann_text = ''
         self.demo = demo
         self.career = career
         self.tourney = tourney
@@ -182,6 +188,56 @@ class Match(MatchView):
 
     def is_human(self, f):
         return f is self.p and not self.demo and not self.versus
+
+    # ── presentación del anunciador (antes del primer round) ─────────────
+    def announcer(self, dt):
+        t = self.pt
+        p, c = self.p, self.c
+        stage = 0 if t < 2.0 else (1 if t < 5.5 else (2 if t < 9.0 else (3 if t < 11.0 else 4)))
+        if stage != self.ann_stage:
+            self.ann_stage = stage
+            if stage == 0:
+                what = (self.title or "la pelea estelar de la noche").upper()
+                self.ann_text = (f"¡Señoras y señores! Bienvenidos a {what}: {self.rounds} rounds en "
+                                 f"{weight_name(p.prof).lower()}")
+                self.set_banner("¡SEÑORAS Y SEÑORES!", C_GOLD, 2.0)
+                self.cheer(0.4)
+            elif stage in (1, 2):
+                f = p if stage == 1 else c
+                self.ann_text = self.intro_line(f, stage == 1)
+                self.set_banner(f.short, C_RED if stage == 1 else C_BLUE, 3.4)
+                f.state = 'win'
+                f.st = 0.0
+                self.cheer(0.9)
+            elif stage == 3:
+                for f in (p, c):
+                    f.state = 'idle'
+                self.ann_text = "El réferi da las instrucciones: pelea limpia y protéjanse en todo momento"
+                self.set_banner("CARA A CARA", C_WHITE, 1.8)
+            else:
+                self.ann_text = "¡Tóquense los guantes... y a sus esquinas!"
+        if stage in (1, 2):
+            f = p if stage == 1 else c
+            if f.state != 'win' and t % 3.5 < 3.0:
+                f.state = 'win'
+        mid = RING_W / 2
+        if stage == 3:                    # caminan al centro
+            p.mx = 1 if p.x < mid - 0.42 else 0
+            c.mx = -1 if c.x > mid + 0.42 else 0
+        elif stage == 4:                  # y de regreso a su esquina
+            p.mx = -1 if p.x > 1.55 else 0
+            c.mx = 1 if c.x < RING_W - 1.55 else 0
+
+    def intro_line(self, f, red):
+        b = f.prof
+        corner = "En la esquina roja" if red else "Y en la esquina azul"
+        parts = [corner]
+        if b.country:
+            parts.append(f"desde {b.country}")
+        rec = getattr(b, 'record', None)
+        parts.append(f"con un récord de {rec}" if rec else "en su debut")
+        nick = f"«{b.nick.upper()}» " if b.nick else ""
+        return "... ".join(x.rstrip('.') for x in parts) + f"... ¡{b.name.upper()} {nick}!".replace(" !", "!")
 
     def weight_note(self):
         heavy, light = (self.p, self.c) if self.wgap > 0 else (self.c, self.p)
@@ -1480,15 +1536,24 @@ class Match(MatchView):
         self.pt += dt
         if self.phase == 'intro':
             first = self.round == 1
-            dur = 4.2 if first else 1.8
+            dur = (INTRO_FULL if self.announce else 4.2) if first else 1.8
             for f in (self.p, self.c):
                 f.mx = f.mz = 0
+            if first and self.announce:
+                self.announcer(dt)
+            for f in (self.p, self.c):
                 f.update(dt, self.c if f is self.p else self.p, self)
             if self.pt >= dur - 1.6 and (self.banner is None or not self.banner[0].startswith('ROUND')):
                 self.set_banner(f"ROUND {self.round}", C_GOLD, 1.6)
                 if self.pt < dur - 1.5:
                     self.app.bell()
             if self.pt >= dur or (inp.pressed('enter') and self.pt > 0.3):
+                if first and self.announce and self.pt < dur:
+                    self.reset_positions()       # se saltó la presentación
+                for f in (self.p, self.c):
+                    if f.state == 'win':
+                        f.state = 'idle'
+                self.ann_text = ''
                 self.phase = 'fight'
                 self.pt = 0.0
                 self.set_banner("¡PELEA!", C_RED, 0.9)

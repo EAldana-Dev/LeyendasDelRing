@@ -204,7 +204,7 @@ def main():
     ki = len(data.BOXERS) - 1
     app.start_match(ki, 1, [0, 0, 0])
     m = app.scene
-    run(app, 30 * 6, {5: ['enter']})
+    run(app, 30 * 6, {15: ['enter']})
     m.ko_src = dict(pre=list(m.rec), post=list(m.rec)[:30])
     m.finish('KO', m.p, m.c)
     st = records.load_stats()
@@ -293,6 +293,7 @@ def main():
     check(old and old['boxer'] == 0 and old['ladder'] == list(range(1, 9)), "carrera vieja sin ids carga igual")
 
     prueba_pesos()
+    prueba_anunciador(sizes)
     prueba_historicas(sizes)
     prueba_versus(sizes)
     prueba_promesa(sizes)
@@ -321,6 +322,30 @@ def prueba_pesos():
     run(app, 12, {2: ['enter'], 5: ['f'], 8: ['d']})
     check(sc.same_w and data.weight_class(B[sc.ic]) == data.weight_class(B[idx['chavez']]),
           f"filtro de peso: rival {B[sc.ic].name} ({data.weight_name(B[sc.ic])})")
+
+
+def prueba_anunciador(sizes):
+    print("Presentación del anunciador:")
+    B = data.BOXERS
+    idx = {b.id: i for i, b in enumerate(B)}
+    app = App(None)
+    app.start_match(idx['ali'], idx['chavez'], [0, 0, 1])
+    m = app.scene
+    seen = {}
+    for i in range(int(30 * 13.5)):
+        run(app, 1, sizes=sizes if i % 20 == 0 else ((160, 48),), every=1)
+        if m.phase != 'intro':
+            break
+        seen.setdefault(m.ann_stage, (m.ann_text, m.p.state, m.c.state, m.p.x))
+    check(set(seen) >= {0, 1, 2, 3, 4}, "las 5 partes de la presentación")
+    check("56-5 (37 KO)" in seen[1][0] and "MUHAMMAD ALI" in seen[1][0], seen[1][0])
+    check("México" in seen[2][0] and "107-6-2" in seen[2][0], seen[2][0])
+    check(seen[1][1] == 'win', "Ali levanta los brazos cuando lo presentan")
+    check(m.phase == 'fight' and m.p.x < 2.0 and m.c.x > 3.8, "cara a cara y de vuelta a su esquina, ¡a pelear!")
+    app.start_match(idx['ali'], idx['chavez'], [0, 0, 1])
+    m = app.scene
+    run(app, 20, {15: ['enter']})
+    check(m.phase == 'fight' and m.p.state != 'win', "ENTER se salta la presentación")
 
 
 def prueba_historicas(sizes):
@@ -385,7 +410,7 @@ def prueba_versus(sizes):
     run(app, 40, {8: ['enter'], 16: ['enter'], 22: ['d'], 28: ['enter'], 36: ['enter']}, sizes=sizes, every=4)
     m = app.scene
     check(isinstance(m, Match) and m.versus and not m.c.cpu, "empieza la pelea de 2 jugadores")
-    run(app, 200, {5: ['enter']}, sizes=sizes, every=50, until=lambda: m.phase == 'fight')
+    run(app, 500, {15: ['enter']}, sizes=sizes, every=50, until=lambda: m.phase == 'fight')
     x0 = m.c.x
     run(app, 20, {i: ['left'] for i in range(20)})
     check(m.c.x < x0 - 0.1, "el J2 camina con las flechas")

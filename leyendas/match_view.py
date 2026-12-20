@@ -176,8 +176,11 @@ class MatchView:
         elif self.training:
             self.draw_training_panel(fr)
         self.draw_bottom(fr)
-        if self.phase == 'intro' and self.round == 1 and self.pt < 2.6:
-            self.draw_intro_panel(fr)
+        if self.phase == 'intro' and self.round == 1:
+            if getattr(self, 'announce', False):
+                self.draw_announcer(fr)
+            elif self.pt < 2.6:
+                self.draw_intro_panel(fr)
         if self.phase == 'kd' and self.kd:
             self.draw_kd_panel(fr)
         if self.phase == 'over' and self.result:
@@ -399,6 +402,34 @@ class MatchView:
         if gap:
             self.ctext(fr, y0 + 7, self.weight_note()[:w - 4], C_WARN)
         self.ctext(fr, y0 + (8 if gap else 7), "[ENTER] saltar", C_DIM)
+
+    def draw_announcer(self, fr):
+        txt = self.ann_text
+        if not txt:
+            return
+        w = min(fr.cols - 4, max(60, len(txt) + 6))
+        lines = []
+        while txt:
+            if len(txt) <= w - 6:
+                lines.append(txt)
+                break
+            cut = txt.rfind(' ', 0, w - 6)
+            cut = cut if cut > 0 else w - 6
+            lines.append(txt[:cut])
+            txt = txt[cut + 1:]
+        y0 = fr.rows - HUD_BOT - len(lines) - 4
+        x0, y0, w = self.panel(fr, w, len(lines) + 3, y0)
+        fr.text(x0 + 2, y0, " EL ANUNCIADOR ", C_GOLD, C_PANEL, True)
+        for i, l in enumerate(lines):
+            self.ctext(fr, y0 + 1 + i, l, C_WHITE, True)
+        self.ctext(fr, y0 + len(lines) + 1, "[ENTER] saltar la presentación", C_DIM)
+        if self.ann_stage in (1, 2):
+            f = self.p if self.ann_stage == 1 else self.c
+            info = f"{f.prof.country} · {weight_name(f.prof).lower()} · {f.prof.height:.2f} m"
+            rec = getattr(f.prof, 'record', None)
+            if rec:
+                info += f" · {rec}"
+            fr.text(fr.cols // 2 - len(info) // 2, y0 - 1, info, C_RED if f is self.p else C_BLUE, None, True)
 
     def draw_kd_panel(self, fr):
         k = self.kd

@@ -266,6 +266,7 @@ def opp_boxer(c, ref):
         return BOXERS[0]
     b = rival_boxer(r)
     b.wclass = c.get('wclass')          # los rivales de la división pelean en tu peso
+    b.record = f"{r['w']}-{r['l']} ({r['ko']} KO)"
     return b
 
 
@@ -318,6 +319,7 @@ def profile(c, fight=False):
     kw['desc'] = kw.get('desc') or "Una promesa del boxeo."
     b = Boxer(**kw)
     b.wclass = c.get('wclass')
+    b.record = f"{c['w']}-{c['l']}-{c['d']} ({c['ko']} KO)" if fights_done(c) else None
     b.skill = dict(c['skill'])
     b.locked = set(ALL_MOVES) - set(c['known'])
     return b

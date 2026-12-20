@@ -9,6 +9,7 @@ class Boxer:
         self.socks = None
         self.custom = False          # creado por el jugador en el editor
         self.id = None
+        self.record = None           # récord para la presentación (las leyendas: el real)
         self.__dict__.update(kw)
         if not self.id:
             self.id = slug(self.short)
@@ -128,6 +129,17 @@ BOXERS = [
           trunks=0xC41E1E, stripe=0x1B8A3C, gloves=0xF0F0F0, shoes=0xF0F0F0,
           desc="Elegancia y temple. Lee la pelea y castiga en el momento justo."),
 ]
+# récord profesional de cada leyenda (para la presentación del anunciador)
+LEGEND_RECORDS = {
+    'ali': "56-5 (37 KO)", 'tyson': "50-6 (44 KO)", 'chavez': "107-6-2 (86 KO)", 'canelo': "62-2-2 (39 KO)",
+    'mayweather': "50-0 (27 KO)", 'pacquiao': "62-8-2 (39 KO)", 'fury': "34-2-1 (24 KO)", 'usyk': "22-0 (14 KO)",
+    'marquez': "56-7-1 (40 KO)", 'leonard': "36-3-1 (25 KO)", 'duran': "103-16 (70 KO)",
+    'hagler': "62-3-2 (52 KO)", 'frazier': "32-4-1 (27 KO)", 'foreman': "76-5 (68 KO)",
+    'holyfield': "44-10-2 (29 KO)", 'lewis': "41-2-1 (32 KO)", 'de_la_hoya': "39-6 (30 KO)",
+    'morales': "52-9 (36 KO)", 'ggg': "42-2-1 (37 KO)", 'inoue': "28-0 (25 KO)", 'sanchez': "44-1-1 (32 KO)",
+}
+for _b in BOXERS:
+    _b.record = LEGEND_RECORDS.get(_b.id)
 BUILTIN_COUNT = len(BOXERS)        # después vienen los boxeadores creados por el jugador
 
 

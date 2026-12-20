@@ -108,7 +108,8 @@ class MainMenu:
             out.append(('tourney', f"CONTINUAR TORNEO  ({BOXERS[t['me']].short} · {tourney_tag(t)})"))
         else:
             out.append(('tourney', "TORNEO DE 8"))
-        out += [('training', "ENTRENAMIENTO"), ('roster', "CREAR BOXEADOR"), ('demo', "VER UNA PELEA (CPU vs CPU)"),
+        out += [('historicas', "PELEAS HISTÓRICAS"), ('training', "ENTRENAMIENTO"), ('roster', "CREAR BOXEADOR"),
+                ('demo', "VER UNA PELEA (CPU vs CPU)"),
                 ('replays', "REPETICIONES"), ('stats', "ESTADÍSTICAS"), ('logros', "LOGROS"),
                 ('howto', "CÓMO JUGAR"), ('options', "OPCIONES"), ('credits', "CRÉDITOS"), ('quit', "SALIR")]
         return out
@@ -183,7 +184,7 @@ class MainMenu:
             if act == 'new':
                 self.panel = 'new_kind'
                 return None
-            if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays', 'versus'):
+            if act in ('demo', 'training', 'options', 'tourney', 'roster', 'replays', 'versus', 'historicas'):
                 return act
             if act in ('stats', 'logros'):
                 self.stats = records.load_stats()

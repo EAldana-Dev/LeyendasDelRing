@@ -19,6 +19,7 @@ from .promesa import (
     save_promesa,
 )
 from .promesa_scene import PromesaScene
+from . import historicas as HIS
 from .options import OptionsScene
 from .editor import EditorScene, RosterScene
 from .replays import ReplayPlayer, ReplaysScene
@@ -163,6 +164,22 @@ class App:
                 self.scene = MainMenu(self)
             else:
                 self.scene = PromesaScene(self, self.promesa, lines)
+        elif res == 'historicas':
+            sc = self.scene
+            note = None
+            sel = getattr(self, 'hist_sel', 0)
+            if isinstance(sc, Match) and sc.back == 'historicas':
+                s = HIS.SCENARIOS[sel]
+                note = HIS.check_goal(s, sc)
+                if sc.result:
+                    HIS.register(s, note[0])
+            self.scene = HIS.HistoricScene(self, sel, note)
+        elif isinstance(res, tuple) and res[0] == 'historica':
+            self.hist_sel = res[1]
+            s = HIS.SCENARIOS[res[1]]
+            self.scene = Match(self, HIS.player_profile(s), HIS.opp_profile(s), s['rounds'], 60, s['diff'],
+                               title=f"{s['name']} ({s['year']})", back='historicas')
+            HIS.apply_conditions(s, self.scene)
         elif res == 'promesa_create':
             self.scene = EditorScene(self, None, promesa=True)
         elif isinstance(res, tuple) and res[0] == 'promesa_new':

@@ -512,6 +512,8 @@ class MatchView:
             self.ctext(fr, y0 + 17, "[ENTER] Continuar la carrera" + tc, C_GOOD, True)
         elif self.tourney:
             self.ctext(fr, y0 + 17, "[ENTER] Volver al torneo" + tc, C_GOOD, True)
+        elif self.back:
+            self.ctext(fr, y0 + 17, "[ENTER] Continuar" + tc, C_GOOD, True)
         else:
             self.ctext(fr, y0 + 17, "[R] Revancha   [M/ENTER] Menú   [Q] Salir" + tc, C_GOOD, True)
 

@@ -16,6 +16,7 @@ def empty_stats():
             'boxeadores': {},         # boxeador usado -> peleas
             'titulos': 0, 'defensas': 0, 'entreno_s': 0.0,
             'torneos': 0,             # torneos de 8 ganados
+            'historicas': {},         # pelea histórica completada -> fecha
             'logros': {}}             # logro -> fecha en que se consiguió
 
 

@@ -293,6 +293,7 @@ def main():
     check(old and old['boxer'] == 0 and old['ladder'] == list(range(1, 9)), "carrera vieja sin ids carga igual")
 
     prueba_pesos()
+    prueba_historicas(sizes)
     prueba_versus(sizes)
     prueba_promesa(sizes)
 
@@ -320,6 +321,53 @@ def prueba_pesos():
     run(app, 12, {2: ['enter'], 5: ['f'], 8: ['d']})
     check(sc.same_w and data.weight_class(B[sc.ic]) == data.weight_class(B[idx['chavez']]),
           f"filtro de peso: rival {B[sc.ic].name} ({data.weight_name(B[sc.ic])})")
+
+
+def prueba_historicas(sizes):
+    from leyendas import historicas as HIS
+    print("Peleas históricas:")
+    app = App(None)
+    items = [a for a, _ in app.scene.items()]
+    app.scene.sel = items.index('historicas')
+    run(app, 12, {8: ['enter']}, sizes=sizes, every=3)
+    sc = app.scene
+    check(type(sc).__name__ == 'HistoricScene', "lista de peleas históricas")
+    for i in range(len(HIS.SCENARIOS)):
+        sc.sel = i
+        sc.make_preview()
+        for cols, rows in sizes:
+            app.frame(cols, rows)
+    check(True, f"las {len(HIS.SCENARIOS)} se dibujan")
+    sc.sel = [s['id'] for s in HIS.SCENARIOS].index('manila')
+    sc.t = 1.0
+    run(app, 4, {1: ['enter']})
+    m = app.scene
+    check(isinstance(m, Match) and m.back == 'historicas' and m.p.prof.id == 'ali' and m.p.regen_mult < 0.9,
+          "Thrilla in Manila: Ali vs Frazier con calor")
+    m.finish('Decisión unánime', m.p, m.c)
+    run(app, 400, {3: ['enter']}, until=lambda: m.phase == 'over')
+    for cols, rows in sizes:
+        app.frame(cols, rows)
+    run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
+    sc = app.scene
+    check(type(sc).__name__ == "HistoricScene" and sc.note[0] and "manila" in sc.done, "objetivo cumplido y guardado")
+    # objetivos que no se cumplen
+    s = HIS.SCN['no_mas']
+    app.handle(('historica', HIS.SCENARIOS.index(s)))
+    m = app.scene
+    m.round = 8
+    m.finish('KO', m.p, m.c)
+    check(not HIS.check_goal(s, m)[0], "No más: ganar en el 8 ya es tarde")
+    s = HIS.SCN['siglo']
+    app.handle(('historica', HIS.SCENARIOS.index(s)))
+    m = app.scene
+    m.finish('Decisión dividida', m.p, m.c)
+    check(not HIS.check_goal(s, m)[0], "La pelea del siglo: sin derribo no cuenta")
+    m.c.kd_total = 1
+    check(HIS.check_goal(s, m)[0], "... con un derribo, sí")
+    for s in HIS.SCENARIOS[:5]:
+        HIS.register(s, True)
+    check('historia' in records.load_stats()['logros'], "logro: reescribe la historia")
 
 
 def prueba_versus(sizes):

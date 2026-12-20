@@ -30,6 +30,7 @@ ACHIEVEMENTS = [
     ('maestro', "Maestro del oficio", "Aprende todos los golpes y movimientos como promesa"),
     ('promesa_campeon', "De la nada a la cima", "Conquista el título mundial empezando como promesa"),
     ('salon_fama', "Salón de la Fama", "Retírate con un legado de Salón de la Fama"),
+    ('historia', "Reescribe la historia", "Completa 5 peleas históricas"),
 ]
 NAMES = {a: n for a, n, _ in ACHIEVEMENTS}
 PENDING = []        # logros recién conseguidos que la app todavía no anunció

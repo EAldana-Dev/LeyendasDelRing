@@ -15,7 +15,8 @@ DEFAULTS = {
     'narrador': True,        # comentarios del narrador durante la pelea
     'faltas': True,          # golpes bajos, pegar en el break y amarres excesivos
     'sangre': True,          # cortes, sangrado y choques de cabeza
-    'sonido': True,          # campana, golpes y público (si hay paplay, pw-play o aplay)
+    'sonido': True,
+    'camara_lenta': True,    # el golpe que tumba se ve en cámara lenta          # campana, golpes y público (si hay paplay, pw-play o aplay)
     'teclas': {},            # acción -> tecla (sólo las que cambiaste)
 }
 

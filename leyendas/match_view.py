@@ -153,6 +153,8 @@ class MatchView:
                     scale = 1
             big_text(cv, text, arena.W / 2, arena.H * 0.16, scale, col)
         off = random.choice((-1, 1)) if self.shake > 0 else 0
+        if getattr(self, 'slowmo', 0) > 0:
+            self.slowmo_fx(cv)
         fr.blit(cv, HUD_TOP, off)
         self.draw_hud(fr)
         for text, x, y, col, life in self.floats:
@@ -190,6 +192,22 @@ class MatchView:
                 self.draw_over_panel(fr)
         if self.paused:
             self.draw_pause_panel(fr)
+
+    def slowmo_fx(self, cv):
+        """Cámara lenta: colores lavados y franjas de cine que entran y salen."""
+        from .match import SLOWMO
+        left = self.slowmo
+        k = clamp(min((SLOWMO - left) / 0.15, left / 0.3), 0.0, 1.0)
+        px = cv.px
+        a = 0.45 * k
+        for i, c in enumerate(px):
+            r, g, b = (c >> 16) & 255, (c >> 8) & 255, c & 255
+            y = (r * 3 + g * 6 + b) // 10
+            px[i] = mix(c, (y << 16) | (y << 8) | max(0, y - 18), a)
+        bar = int(cv.h * 0.09 * k)
+        if bar > 0:
+            cv.rect(0, 0, cv.w, bar, 0x000000)
+            cv.rect(0, cv.h - bar, cv.w, cv.h, 0x000000)
 
     def side_status(self, f):
         """Líneas cortas bajo la silueta: segundo aire, faltas y amarres."""

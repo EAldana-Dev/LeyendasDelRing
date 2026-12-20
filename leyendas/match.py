@@ -41,6 +41,8 @@ def snap_fighter(f):
 
 
 INTRO_FULL = 12.6          # duración de la presentación del anunciador
+SLOWMO = 1.6               # segundos reales de cámara lenta cuando alguien cae
+SLOWMO_RATE = 0.28         # velocidad del juego durante la cámara lenta
 
 
 FOUL_NAME = {'low': "golpe bajo", 'break': "pegar en el break", 'hold': "amarrar demasiado"}
@@ -108,6 +110,7 @@ class Match(MatchView):
         self.msg_col = C_WHITE
         self.msg_t = 0.0
         self.hitstop = 0.0
+        self.slowmo = 0.0              # cámara lenta (segundos reales que le quedan)
         self.shake = 0.0
         self.paused = False
         self.result = None
@@ -655,6 +658,8 @@ class Match(MatchView):
 
     # ── derribos ──────────────────────────────────────────────────────────
     def start_kd(self, f, o):
+        if opt('camara_lenta') and not self.training:
+            self.slowmo = SLOWMO
         self.end_clinch(silent=True)
         f.health = 0.0
         f.state = 'down'
@@ -1470,6 +1475,13 @@ class Match(MatchView):
             self.update_replay(dt, inp)
             self.tick_fx(dt)
             return None
+        if self.slowmo > 0:
+            self.slowmo = max(0.0, self.slowmo - dt)
+            if self.slowmo > 0.3 and inp.pressed('enter', ' '):
+                self.slowmo = 0.3                     # ENTER corta la cámara lenta
+            # lenta y, en los últimos 0.3 s, vuelve poco a poco a la velocidad normal
+            ramp = 0.0 if self.slowmo > 0.3 else 1 - self.slowmo / 0.3
+            dt *= SLOWMO_RATE + (1 - SLOWMO_RATE) * ramp
         if self.phase == 'over':
             for f in (self.p, self.c):
                 f.update(dt, self.c if f is self.p else self.p, self)

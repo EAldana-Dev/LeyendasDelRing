@@ -12,7 +12,8 @@ from .settings import CONFIG_PATH, SETTINGS, save_settings
 TOGGLES = [('sonido', "Sonido", "campana, golpes y público"),
            ('narrador', "Narrador", "comenta la pelea en vivo"),
            ('faltas', "Faltas y golpes bajos", "advertencias, puntos menos y descalificación"),
-           ('sangre', "Cortes y sangre", "cortes en la ceja, sangrado y choques de cabeza")]
+           ('sangre', "Cortes y sangre", "cortes en la ceja, sangrado y choques de cabeza"),
+           ('camara_lenta', "Cámara lenta", "el golpe que tumba se ve en cámara lenta")]
 
 
 class OptionsScene:

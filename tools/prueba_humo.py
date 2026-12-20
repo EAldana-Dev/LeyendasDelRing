@@ -295,6 +295,7 @@ def main():
     prueba_pesos()
     prueba_anunciador(sizes)
     prueba_enciclopedia(sizes)
+    prueba_camara_lenta(sizes)
     prueba_historicas(sizes)
     prueba_versus(sizes)
     prueba_promesa(sizes)
@@ -381,6 +382,31 @@ def prueba_enciclopedia(sizes):
     m = app.scene
     m.finish('Decisión unánime', m.p, m.c)
     check('panteon' in records.load_stats()['logros'], "logro: Panteón (las 21 vencidas)")
+
+
+def prueba_camara_lenta(sizes):
+    from leyendas.settings import SETTINGS
+    print("Cámara lenta en los derribos:")
+    app = App(None)
+    app.start_match(0, 1, [0, 0, 1])
+    m = app.scene
+    run(app, 40, {15: ['enter']})
+    m.c.health = 1
+    m.start_kd(m.c, m.p)
+    check(m.slowmo > 0, "el derribo activa la cámara lenta")
+    t0 = m.kd['t']
+    run(app, 15, sizes=sizes, every=5)
+    slow = m.kd['t'] - t0
+    check(0 < slow < 15 / 30 * 0.5, f"el tiempo corre más lento ({slow:.2f} s de juego en 0.5 s reales)")
+    run(app, 50)
+    check(m.slowmo == 0, "y se termina sola")
+    SETTINGS['camara_lenta'] = False
+    app.start_match(0, 1, [0, 0, 1])
+    m = app.scene
+    run(app, 40, {15: ['enter']})
+    m.start_kd(m.c, m.p)
+    check(m.slowmo == 0, "se puede apagar en OPCIONES")
+    SETTINGS['camara_lenta'] = True
 
 
 def prueba_historicas(sizes):

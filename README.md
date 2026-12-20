@@ -25,12 +25,13 @@ Se ve mejor en una terminal de 160x48 o más (el mínimo es 100x30).
 | Q / E | pivote / pivote dinámico | H | segundo aire |
 | F / R / C | finta / entrada / salida | P / ESC | pausa |
 
-Todas (menos las flechas y ESC) se cambian en **OPCIONES**, que también activa o desactiva el sonido, el narrador, las faltas y la sangre.
+Todas (menos las flechas y ESC) se cambian en **OPCIONES**, que también activa o desactiva el sonido, el narrador, las faltas, la sangre y la cámara lenta.
 
 Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO, **G** guardarla.
 
 ## Qué hay
 
+- **Cámara lenta en vivo**: cuando un golpe manda a alguien a la lona, el tiempo se frena un segundo y medio, con colores lavados y franjas de cine (ENTER la corta; se apaga en OPCIONES).
 - **Enciclopedia de leyendas**: la ficha de cada leyenda (apodo, años de carrera, categoría, récord real, estilo y atributos). Sus datos históricos se desbloquean al vencerla en cualquier modo; vencer a las 21 da el logro «Panteón».
 - **Presentación del anunciador** antes del primer round: «¡Señoras y señores!», cada esquina con su país, categoría y récord (el real de cada leyenda o el tuyo en la carrera de promesa), el cara a cara con las instrucciones del réferi y la campana. ENTER la salta.
 - **Peleas históricas**: 13 noches reales entre las leyendas del juego (Rumble in the Jungle, Thrilla in Manila, «No más», Morales-Pacquiao, Márquez-Pacquiao IV, Canelo-GGG…), con su historia, un consejo y un objetivo: repetir lo que pasó (ganar por KO, derribarlo, no caer…) o reescribir la historia. Algunas tienen condiciones especiales, como el calor de Manila. Completar 5 da un logro.

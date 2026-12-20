@@ -31,6 +31,7 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 
 ## Qué hay
 
+- **Enciclopedia de leyendas**: la ficha de cada leyenda (apodo, años de carrera, categoría, récord real, estilo y atributos). Sus datos históricos se desbloquean al vencerla en cualquier modo; vencer a las 21 da el logro «Panteón».
 - **Presentación del anunciador** antes del primer round: «¡Señoras y señores!», cada esquina con su país, categoría y récord (el real de cada leyenda o el tuyo en la carrera de promesa), el cara a cara con las instrucciones del réferi y la campana. ENTER la salta.
 - **Peleas históricas**: 13 noches reales entre las leyendas del juego (Rumble in the Jungle, Thrilla in Manila, «No más», Morales-Pacquiao, Márquez-Pacquiao IV, Canelo-GGG…), con su historia, un consejo y un objetivo: repetir lo que pasó (ganar por KO, derribarlo, no caer…) o reescribir la historia. Algunas tienen condiciones especiales, como el calor de Manila. Completar 5 da un logro.
 - **Categorías de peso** (gallo, pluma, ligero, welter, mediano, semicompleto y completo): cada leyenda está en la categoría donde hizo historia y la de tus boxeadores se calcula con su estatura y complexión (el editor muestra el peso aproximado). Si pelean de distinto peso, el más pesado pega más fuerte y aguanta más (hasta 3 categorías de diferencia). Al elegir rival, **F** muestra solo los de tu peso. En la carrera de promesa, tu división y el campeón salen de tu categoría.
@@ -56,7 +57,7 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 - **Segundo aire**: una vez por pelea, con la salud por debajo de 25.
 - **Narrador**, público que se levanta con los derribos y las rachas, **tarjetas round por round** al final (tecla T) y **estadísticas globales** en el menú.
 - **Sonido**: campana, golpes, la lona y el público. Los efectos se generan con Python la primera vez y suenan con `paplay`, `pw-play` o `aplay`; si no hay ninguno, la campana usa el pitido de la terminal.
-- **24 logros** (KO en el primer round, ganar sin ir a la lona, remontar con el segundo aire, campeón, torneo…) con aviso en pantalla.
+- **25 logros** (KO en el primer round, ganar sin ir a la lona, remontar con el segundo aire, campeón, torneo…) con aviso en pantalla.
 - **Repeticiones**: los KO se pueden guardar y volver a ver desde el menú.
 
 ## Estructura
@@ -88,6 +89,7 @@ leyendas/
   promesa.py           carrera de promesa: semanas, gimnasio, golpes, ranking, ofertas, prensa, eventos, retiro
   promesa_scene.py     pantalla de la carrera de promesa
   historicas.py        peleas históricas: escenarios, objetivos y su pantalla
+  enciclopedia.py      fichas de las leyendas con datos reales
   tournament.py        torneo de 8
   replays.py           repeticiones guardadas
   records.py           estadísticas globales

@@ -294,6 +294,7 @@ def main():
 
     prueba_pesos()
     prueba_anunciador(sizes)
+    prueba_enciclopedia(sizes)
     prueba_historicas(sizes)
     prueba_versus(sizes)
     prueba_promesa(sizes)
@@ -346,6 +347,40 @@ def prueba_anunciador(sizes):
     m = app.scene
     run(app, 20, {15: ['enter']})
     check(m.phase == 'fight' and m.p.state != 'win', "ENTER se salta la presentación")
+
+
+def prueba_enciclopedia(sizes):
+    from leyendas.enciclopedia import LEGEND_INFO
+    print("Enciclopedia de leyendas:")
+    B = data.BOXERS
+    check(all(b.id in LEGEND_INFO for b in B[:data.BUILTIN_COUNT]), "las 21 leyendas tienen ficha")
+    idx = {b.id: i for i, b in enumerate(B)}
+    app = App(None)
+    app.start_match(0, idx['foreman'], [0, 0, 0])
+    m = app.scene
+    m.finish('KO', m.p, m.c)
+    check(records.load_stats()['vencidos'].get('foreman') == 1, "vencer a Foreman lo anota")
+    app.scene = None
+    run_menu = App(None)
+    items = [a for a, _ in run_menu.scene.items()]
+    run_menu.scene.sel = items.index('leyendas')
+    run(run_menu, 12, {8: ['enter']}, sizes=sizes, every=3)
+    sc = run_menu.scene
+    check(type(sc).__name__ == 'EncyclopediaScene', "abre la enciclopedia")
+    for i in range(data.BUILTIN_COUNT):
+        sc.sel = i
+        sc.make_preview()
+        for cols, rows in sizes:
+            run_menu.frame(cols, rows)
+    check(True, "todas las fichas se dibujan (bloqueadas y desbloqueadas)")
+    st = records.load_stats()
+    st['vencidos'] = {b.id: 1 for b in B[:data.BUILTIN_COUNT] if b.id != 'tyson'}
+    records.save_stats(st)
+    app = App(None)
+    app.start_match(0, idx['tyson'], [0, 0, 0])
+    m = app.scene
+    m.finish('Decisión unánime', m.p, m.c)
+    check('panteon' in records.load_stats()['logros'], "logro: Panteón (las 21 vencidas)")
 
 
 def prueba_historicas(sizes):

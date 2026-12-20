@@ -20,6 +20,7 @@ from .promesa import (
 )
 from .promesa_scene import PromesaScene
 from . import historicas as HIS
+from .enciclopedia import EncyclopediaScene
 from .options import OptionsScene
 from .editor import EditorScene, RosterScene
 from .replays import ReplayPlayer, ReplaysScene
@@ -164,6 +165,8 @@ class App:
                 self.scene = MainMenu(self)
             else:
                 self.scene = PromesaScene(self, self.promesa, lines)
+        elif res == 'leyendas':
+            self.scene = EncyclopediaScene(self)
         elif res == 'historicas':
             sc = self.scene
             note = None

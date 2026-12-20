@@ -4,6 +4,7 @@ import json
 import os
 
 from .config import DATA_DIR
+from .data import LEGEND_RECORDS
 from .achievements import match_achievements, unlock
 
 STATS_PATH = os.path.join(DATA_DIR, 'estadisticas.json')
@@ -17,6 +18,7 @@ def empty_stats():
             'titulos': 0, 'defensas': 0, 'entreno_s': 0.0,
             'torneos': 0,             # torneos de 8 ganados
             'historicas': {},         # pelea histórica completada -> fecha
+            'vencidos': {},           # leyenda vencida -> veces (enciclopedia)
             'logros': {}}             # logro -> fecha en que se consiguió
 
 
@@ -89,6 +91,9 @@ def register_match(m):
             st['ko_l'] += 1
     b = st['boxeadores']
     b[p.prof.short] = b.get(p.prof.short, 0) + 1
+    if res['winner'] is p and not getattr(c.prof, 'custom', False) and c.prof.id in LEGEND_RECORDS:
+        v = st['vencidos']
+        v[c.prof.id] = v.get(c.prof.id, 0) + 1
     new = unlock(st, match_achievements(m, st))
     save_stats(st)
     return new

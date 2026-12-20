@@ -8,7 +8,7 @@ from .config import C_BLUE, C_DIM, C_GOLD, C_GOOD, C_PANEL, C_RED, C_WHITE, LEN_
 from .util import clamp, shade
 from .font import big_text, big_text_width
 from .surface import Surface
-from .data import BOXERS, DIFFICULTIES, STYLES
+from .data import BOXERS, DIFFICULTIES, STYLES, weight_class, weight_name
 from .fighter_gfx import draw_fighter
 from .arena import menu_bg
 from .fighter import DummyMatch, Fighter
@@ -18,6 +18,7 @@ class SelectScene:
     def __init__(self, app, prev=None, career_pick=False, training=False, tourney_pick=False, versus=False):
         self.app = app
         self.versus = versus
+        self.same_w = False              # rival: solo de la misma categoría de peso
         if prev:
             self.ip, self.ic, self.opts = prev
         else:
@@ -62,10 +63,16 @@ class SelectScene:
                 return 'menu'
         elif self.step == 1:
             if left or right:
-                self.ic = (self.ic + (1 if right else -1)) % n
+                self.ic = self.next_rival(1 if right else -1)
+                self.make_previews()
+            if inp.pressed('f'):
+                self.same_w = not self.same_w
+                if self.same_w and not self.ok_rival(self.ic):
+                    self.ic = self.next_rival(1)
                 self.make_previews()
             if inp.pressed('r'):
-                self.ic = random.randrange(n)
+                pool = [i for i in range(n) if self.ok_rival(i)] or list(range(n))
+                self.ic = random.choice(pool)
                 self.make_previews()
             if inp.pressed('enter', ' '):
                 if self.training:
@@ -110,6 +117,19 @@ class SelectScene:
             elif f.state == 'idle' and not f.queued:
                 f.guard_on = True
         return None
+
+    def ok_rival(self, i):
+        return not self.same_w or weight_class(BOXERS[i]) == weight_class(BOXERS[self.ip])
+
+    def next_rival(self, d):
+        """Siguiente rival en la dirección d (respetando el filtro de peso, si hay alguno de ese peso)."""
+        n = len(BOXERS)
+        i = self.ic
+        for _ in range(n):
+            i = (i + d) % n
+            if self.ok_rival(i) and i != self.ip:
+                return i
+        return (self.ic + d) % n
 
     def get_bg(self, W, H):
         if self.bg_cache and self.bg_cache.w == W and self.bg_cache.h == H:
@@ -165,7 +185,8 @@ class SelectScene:
         if self.step == 0:
             hint = "A/D cambiar   ENTER elegir   ESC menú"
         elif self.step == 1:
-            hint = f"A/D cambiar   R aleatorio   ENTER {'¡a entrenar!' if self.training else 'elegir'}   ESC atrás"
+            hint = (f"A/D cambiar   R aleatorio   F solo de su peso: {'SÍ' if self.same_w else 'no'}   "
+                    f"ENTER {'¡a entrenar!' if self.training else 'elegir'}   ESC atrás")
         else:
             hint = "W/S opción   A/D cambiar   ENTER ¡a pelear!   ESC atrás"
         fr.text(cols // 2 - len(hint) // 2, rows - 1, hint, C_DIM, 0x000000)
@@ -182,7 +203,7 @@ class SelectScene:
             fr.text(cx - len(tag) // 2, y - 1, tag, C_DIM, None)
         sub = f"«{prof.nick}» · {prof.country} · {prof.height:.2f} m"
         fr.text(cx - len(sub) // 2, y + 1, sub, C_WHITE, None)
-        st = f"Estilo: {STYLES[prof.style]['label']}"
+        st = f"Estilo: {STYLES[prof.style]['label']} · {weight_name(prof)}"
         fr.text(cx - len(st) // 2, y + 2, st, C_DIM, None)
         reach10 = int(clamp(round((prof.reach - 0.88) / 0.025), 1, 10))
         stats = [("Velocidad", prof.speed), ("Potencia", prof.power), ("Mentón", prof.chin),

@@ -6,7 +6,7 @@ import random
 from .config import C_BAD, C_DIM, C_GOLD, C_GOOD, C_INFO, C_PANEL, C_RED, C_WHITE
 from .util import clamp
 from .surface import Surface
-from .data import BOXERS, STYLES
+from .data import BOXERS, STYLES, weight_name
 from .fighter_gfx import draw_fighter
 from .arena import menu_bg
 from .fighter import DummyMatch, Fighter
@@ -319,6 +319,10 @@ class EditorScene:
         fr.text(px - len(name) // 2, rows - 3, name, C_RED, None, True)
         nick = f"«{self.d.get('nick') or ''}» · {self.d.get('country') or ''}"
         fr.text(px - len(nick) // 2, rows - 2, nick, C_WHITE, None)
+        from .data import est_weight
+        pr = self.prof()
+        wt = f"{weight_name(pr)} (~{est_weight(pr.height, pr.bulk):.0f} kg)"
+        fr.text(px - len(wt) // 2, rows - 1, wt, C_INFO, None)
         # formulario a la derecha
         w = min(60, cols - int(cols * 0.48) - 2)
         x0 = cols - w - 2

@@ -292,10 +292,34 @@ def main():
     old = career.load_career()
     check(old and old['boxer'] == 0 and old['ladder'] == list(range(1, 9)), "carrera vieja sin ids carga igual")
 
+    prueba_pesos()
     prueba_versus(sizes)
     prueba_promesa(sizes)
 
     print(f"\nTodo bien. (archivos temporales en {TMP})")
+
+
+def prueba_pesos():
+    from leyendas.select_scene import SelectScene
+    print("Categorías de peso:")
+    B = data.BOXERS
+    idx = {b.id: i for i, b in enumerate(B)}
+    check(data.weight_name(B[idx['inoue']]) == "Peso gallo" and data.weight_name(B[idx['ali']]) == "Peso completo",
+          "Inoue es gallo y Ali es completo")
+    app = App(None)
+    app.start_match(idx['ali'], idx['inoue'], [0, 0, 1])
+    m = app.scene
+    check(m.wgap == 3 and m.p.power_mult > m.c.power_mult, "Ali le saca 3 categorías a Inoue y pega más fuerte")
+    check("Diferencia de peso" in m.weight_note(), m.weight_note())
+    for cols, rows in ((160, 48), (100, 30)):
+        app.frame(cols, rows)
+    app.start_match(idx['ali'], idx['tyson'], [0, 0, 1])
+    check(app.scene.wgap == 0, "Ali y Tyson: mismo peso, sin ventaja")
+    sc = SelectScene(app, (idx['chavez'], idx['ali'], [0, 0, 1]))
+    app.scene = sc
+    run(app, 12, {2: ['enter'], 5: ['f'], 8: ['d']})
+    check(sc.same_w and data.weight_class(B[sc.ic]) == data.weight_class(B[idx['chavez']]),
+          f"filtro de peso: rival {B[sc.ic].name} ({data.weight_name(B[sc.ic])})")
 
 
 def prueba_versus(sizes):

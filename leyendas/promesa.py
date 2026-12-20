@@ -18,7 +18,7 @@ import random
 
 from .config import DATA_DIR
 from .controls import label
-from .data import BOXERS, BUILTIN_COUNT, FOOTWORK, PUNCHES, STYLES, Boxer
+from .data import BOXERS, BUILTIN_COUNT, FOOTWORK, PUNCHES, STYLES, WEIGHT_CLASSES, Boxer, est_weight, weight_class
 from .roster import HAIR_STYLES, SAVED_KEYS, STAT_KEYS
 from .util import clamp
 from . import records
@@ -107,15 +107,9 @@ HAIR_TONES = [0x120C09, 0x2E1C10, 0x5A3A20, 0x8A3A1A, 0xC8A050]
 CLOTHES = [0xC41E1E, 0x6E1420, 0x1D3F9C, 0x4A90E2, 0x1B8A3C, 0x0F5A2A, 0xD4A72C, 0xE8C547, 0xE07020, 0x4B2A86,
            0xE05A9A, 0xF0F0F0, 0x707070, 0x151515]
 
-DIVISIONS = [(0.94, "Peso pluma"), (1.00, "Peso ligero"), (1.06, "Peso welter"), (1.12, "Peso mediano"),
-             (1.18, "Peso semicompleto"), (9.99, "Peso completo")]
-
-
-def division_of(bulk):
-    for lim, name in DIVISIONS:
-        if bulk < lim:
-            return name
-    return DIVISIONS[-1][1]
+def class_of(height, bulk):
+    kg = est_weight(height, bulk)
+    return next(i for i, (_, lim) in enumerate(WEIGHT_CLASSES) if kg <= lim)
 
 
 def _split_stats(rng, rating):
@@ -183,7 +177,9 @@ def new_promesa(look, talent, rng=None):
     c['skill'] = dict(START_SKILL)
     c['known'] = list(START_KNOWN)
     bulk = float(look.get('bulk') or 1.0)
-    c['division'] = division_of(bulk)
+    wc = class_of(float(look.get('height') or 1.78), bulk)
+    c['wclass'] = wc
+    c['division'] = WEIGHT_CLASSES[wc][0]
     # la división: 24 rivales de todos los niveles
     rivals = []
     for i in range(24):
@@ -191,8 +187,11 @@ def new_promesa(look, talent, rng=None):
         c['uid'] += 1
         rivals.append(make_rival(rng, rating, c['uid'], bulk))
     c['rivals'] = rivals
-    # el campeón: la leyenda de complexión más parecida
-    legends = sorted(range(BUILTIN_COUNT), key=lambda i: (abs(BOXERS[i].bulk - bulk), i))
+    # el campeón: la mejor leyenda de tu categoría (o de la más cercana)
+    def lrating(i):
+        b = BOXERS[i]
+        return b.speed + b.power + b.chin + b.stamina + b.defense
+    legends = sorted(range(BUILTIN_COUNT), key=lambda i: (abs(weight_class(BOXERS[i]) - wc), -lrating(i), i))
     c['champ'] = {'kind': 'legend', 'id': BOXERS[legends[0]].id}
     c['div_legends'] = [BOXERS[i].id for i in legends[:6]]
     add_news(c, f"¡Firmaste tu primer contrato profesional! División: {c['division']}.")
@@ -263,7 +262,11 @@ def opp_boxer(c, ref):
         i = legend_index(ref['id'])
         return BOXERS[i if i is not None else 0]
     r = rival(c, ref['id'])
-    return rival_boxer(r) if r else BOXERS[0]
+    if not r:
+        return BOXERS[0]
+    b = rival_boxer(r)
+    b.wclass = c.get('wclass')          # los rivales de la división pelean en tu peso
+    return b
 
 
 def opp_pts(c, ref):
@@ -314,6 +317,7 @@ def profile(c, fight=False):
     kw['custom'] = True
     kw['desc'] = kw.get('desc') or "Una promesa del boxeo."
     b = Boxer(**kw)
+    b.wclass = c.get('wclass')
     b.skill = dict(c['skill'])
     b.locked = set(ALL_MOVES) - set(c['known'])
     return b

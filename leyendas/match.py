@@ -14,7 +14,7 @@ from .config import (
     RING_D, RING_MIN, RING_W,
 )
 from .util import angdiff, clamp
-from .data import DIFFICULTIES, FOOTWORK, PUNCHES, SPAR_MODES, STYLES
+from .data import DIFFICULTIES, FOOTWORK, PUNCHES, SPAR_MODES, STYLES, weight_class, weight_name
 from .damage import blind, eye_swell
 from .fighter_gfx import fighter_pose, fighter_xf
 from .people import person_pose
@@ -76,6 +76,11 @@ class Match(MatchView):
         self.c.dmg_mult = 1.0 if versus else dset['dmg']
         if versus:
             self.c.cpu = False
+        # diferencia de peso: el más pesado pega más fuerte y aguanta más (hasta 3 categorías)
+        self.wgap = 0 if training else max(-3, min(3, weight_class(p_prof) - weight_class(c_prof)))
+        for f, g in ((self.p, self.wgap), (self.c, -self.wgap)):
+            f.power_mult *= 1 + 0.06 * g
+            f.chin_mult *= 1 - 0.04 * g
         self.ai_c = AI(self.c, self.p, dset)
         self.ai_p = AI(self.p, self.c, DIFFICULTIES[1][1]) if demo else None
         self.rounds = rounds
@@ -177,6 +182,12 @@ class Match(MatchView):
 
     def is_human(self, f):
         return f is self.p and not self.demo and not self.versus
+
+    def weight_note(self):
+        heavy, light = (self.p, self.c) if self.wgap > 0 else (self.c, self.p)
+        n = abs(self.wgap)
+        return (f"Diferencia de peso: {heavy.short} ({weight_name(heavy.prof).lower()}) le saca {n} categoría"
+                f"{'s' if n > 1 else ''} a {light.short}: pega más fuerte y aguanta más")
 
     def keymap(self, f):
         """Función acción → tecla de quien controla a f."""
@@ -1482,6 +1493,8 @@ class Match(MatchView):
                 self.pt = 0.0
                 self.set_banner("¡PELEA!", C_RED, 0.9)
                 self.msg("¡A pelear!", C_GOLD, 1.5)
+                if first and self.wgap:
+                    self.msg(self.weight_note(), C_WARN, 3.0)
                 if first:
                     self.say('round_first', self.p, self.c)
                 else:

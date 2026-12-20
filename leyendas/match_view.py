@@ -13,7 +13,7 @@ from .config import (
 from .util import clamp, mix, shade
 from .font import big_text, big_text_width
 from .surface import Surface
-from .data import FOOTWORK, SPAR_MODES
+from .data import FOOTWORK, SPAR_MODES, weight_name
 from .controls import label, label_key, vs_help
 from .damage import draw_doll
 from .fighter_gfx import draw_fighter, draw_xray
@@ -389,13 +389,16 @@ class MatchView:
 
     def draw_intro_panel(self, fr):
         p, c = self.p, self.c
-        x0, y0, w = self.panel(fr, 64, 9, HUD_TOP + 1)
+        gap = getattr(self, 'wgap', 0)
+        x0, y0, w = self.panel(fr, 80 if gap else 64, 10 if gap else 9, HUD_TOP + 1)
         self.ctext(fr, y0 + 1, (self.title or "¡ESTA NOCHE, PELEA ESTELAR!").upper(), C_GOLD, True)
         self.ctext(fr, y0 + 3, f"En la esquina roja: {p.prof.name}  «{p.prof.nick}»", C_RED, True)
-        self.ctext(fr, y0 + 4, f"({p.prof.country})", C_DIM)
+        self.ctext(fr, y0 + 4, f"({p.prof.country} · {weight_name(p.prof).lower()})", C_DIM)
         self.ctext(fr, y0 + 5, f"En la esquina azul: {c.prof.name}  «{c.prof.nick}»", C_BLUE, True)
-        self.ctext(fr, y0 + 6, f"({c.prof.country})  ·  {self.rounds} rounds", C_DIM)
-        self.ctext(fr, y0 + 7, "[ENTER] saltar", C_DIM)
+        self.ctext(fr, y0 + 6, f"({c.prof.country} · {weight_name(c.prof).lower()})  ·  {self.rounds} rounds", C_DIM)
+        if gap:
+            self.ctext(fr, y0 + 7, self.weight_note()[:w - 4], C_WARN)
+        self.ctext(fr, y0 + (8 if gap else 7), "[ENTER] saltar", C_DIM)
 
     def draw_kd_panel(self, fr):
         k = self.kd

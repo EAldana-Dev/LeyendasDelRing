@@ -131,6 +131,36 @@ BOXERS = [
 BUILTIN_COUNT = len(BOXERS)        # después vienen los boxeadores creados por el jugador
 
 
+# ── categorías de peso ───────────────────────────────────────────────────────
+# (nombre, límite en kg); la última no tiene límite
+WEIGHT_CLASSES = [("Peso gallo", 55.3), ("Peso pluma", 57.2), ("Peso ligero", 61.2), ("Peso welter", 66.7),
+                  ("Peso mediano", 72.6), ("Peso semicompleto", 79.4), ("Peso completo", 999.0)]
+# las leyendas, en la categoría donde hicieron historia
+LEGEND_CLASS = {'ali': 6, 'tyson': 6, 'chavez': 2, 'canelo': 4, 'mayweather': 3, 'pacquiao': 3, 'fury': 6,
+                'usyk': 6, 'marquez': 2, 'leonard': 3, 'duran': 2, 'hagler': 4, 'frazier': 6, 'foreman': 6,
+                'holyfield': 6, 'lewis': 6, 'de_la_hoya': 3, 'morales': 1, 'ggg': 4, 'inoue': 0, 'sanchez': 1}
+
+
+def est_weight(height, bulk):
+    """Peso aproximado (kg) de un boxeador creado, por su estatura y complexión."""
+    return 23.0 * height ** 2 * bulk ** 1.5
+
+
+def weight_class(prof):
+    """Índice de la categoría de peso de un boxeador (0 gallo … 6 completo)."""
+    wc = getattr(prof, 'wclass', None)
+    if wc is None:
+        wc = LEGEND_CLASS.get(prof.id) if not getattr(prof, 'custom', False) else None
+    if wc is None:
+        kg = est_weight(prof.height, prof.bulk)
+        wc = next(i for i, (_, lim) in enumerate(WEIGHT_CLASSES) if kg <= lim)
+    return wc
+
+
+def weight_name(prof):
+    return WEIGHT_CLASSES[weight_class(prof)][0]
+
+
 def boxer_index(bid):
     """Posición actual de un boxeador por su id (o None si ya no existe)."""
     for i, b in enumerate(BOXERS):

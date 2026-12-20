@@ -5,8 +5,7 @@ import math
 import random
 
 from .config import (
-    C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_HUD, C_INFO, C_PANEL, C_RED, C_WARN, C_WHITE, CUT_DOCTOR,
-    EYE_FULL, LIVER_FULL,
+    C_BAD, C_BLUE, C_DIM, C_GOLD, C_GOOD, C_HUD, C_INFO, C_PANEL, C_RED, C_WARN, C_WHITE, LIVER_FULL,
 )
 from .util import mix, shade, wrap
 from .surface import Surface
@@ -15,79 +14,18 @@ from .fighter_gfx import draw_fighter, fighter_pose, fighter_xf
 from .people import CUTMAN_LOOK, TRAINER_LOOK, draw_person, person_pose, person_pt
 from .arena import CROWD_SHIRT, CROWD_SKIN
 from .controls import label
+from . import planes
+from .planes import TIPOS, eye_word, logo_rows
 
 
 CORNER_TIME = 20.0       # segundos para decidir
 
-CORNER_OPTS = {
-    'cut':     dict(title="Cutman: bájame la hinchazón", desc="los ojos se desinflan mucho"),
-    'air':     dict(title="Respira: recupera el aire", desc="+10 de aire máximo y aire lleno"),
-    'ice':     dict(title="Hielo y agua: recupérate", desc="+salud y +aguante"),
-    'eye':     dict(title="Plan: atácale el ojo {lado}", desc="+15% de daño por su lado ciego"),
-    'body':    dict(title="Plan: trabájalo al cuerpo", desc="+15% de daño al cuerpo"),
-    'move':    dict(title="Plan: muévete y pivotea", desc="pies gastan -35% de aire; giras más rápido"),
-    'press':   dict(title="Plan: presiónalo", desc="+8% de daño, pero gastas más aire"),
-    'counter': dict(title="Plan: espéralo y contragolpea", desc="los contragolpes pegan x1.75"),
-}
-
-CORNER_REPLY = {
-    'cut': "Quieto, no te muevas... vaselina, presión y el hierro frío. Ya, con eso aguanta.",
-    'air': "Respira por la nariz... lento... eso. Saca todo el aire. Así vas a llegar entero.",
-    'ice': "Hielo en la nuca y agua. Ya estás mejor, se te nota en los ojos.",
-    'eye': "Pivotea hacia su ojo malo y suelta el gancho: por ese lado no te ve venir.",
-    'body': "Abajo, abajo, abajo. Cuando baje los codos, sube al rostro.",
-    'move': "Piernas, campeón. Pivotea, sal de las cuerdas y pégale desde el ángulo.",
-    'press': "Encima de él, que no respire. Pero no te quedes plantado sin soltar las manos.",
-    'counter': "Déjalo venir. Cuando falle, ahí lo castigas. Paciencia.",
-}
-
-
-def eye_word(side):
-    return "izquierdo" if side < 0 else "derecho"
-
-
-def corner_options(f, o, reads=0):
-    sw_o = max(eye_swell(o, -1), eye_swell(o, 1))
-    o_side = 1 if eye_swell(o, 1) > eye_swell(o, -1) else -1
-    cut = max(f.cut)
-    rec = [('cut', max(f.eye) / EYE_FULL * 1.3 + cut / CUT_DOCTOR * 2.2 + (0.5 if any(f.bleeding) else 0)),
-           ('air', (100 - f.max_stamina) / 25 + 0.15),
-           ('ice', (100 - f.health) / 70 + (100 - f.cap) / 60)]
-    plans = [('body', 0.3 + f.rs['blocked'] / 8 + max(0.0, o.max_stamina - 70) / 60),
-             ('move', 0.3 + f.ropes_t / 15 + reads / 5 + 0.2 * o.rs['landed'] / (f.rs['landed'] + 5)),
-             ('press', 0.25 + (100 - o.stamina) / 100 + (0.3 if o.health < 50 else 0)),
-             ('counter', 0.25 + o.rs['thrown'] / 40)]
-    if sw_o > 0.15:
-        plans.append(('eye', 0.6 + sw_o))
-    best_rec = max(rec, key=lambda r: r[1])
-    plans.sort(key=lambda r: -r[1])
-    out = []
-    for oid, sc in [best_rec] + plans[:2]:
-        d = dict(CORNER_OPTS[oid])
-        d['title'] = d['title'].format(lado=eye_word(o_side))
-        if oid == 'cut' and cut > 0:
-            d['title'] = "Cutman: ciérrame el corte"
-            d['desc'] = "para la sangre y baja la hinchazón de los ojos"
-        d['id'] = oid
-        d['score'] = sc
-        out.append(d)
-    return out
+def corner_options(f, o, reads=0, m=None):
+    return planes.corner_options(f, o, reads, m)
 
 
 def apply_corner(f, oid):
-    if oid == 'cut':
-        f.eye = [e * 0.45 for e in f.eye]
-        f.face_dmg *= 0.75
-        f.cut = [c * 0.55 for c in f.cut]
-        f.bleeding = [False, False]
-    elif oid == 'air':
-        f.max_stamina = min(100.0, f.max_stamina + 10)
-        f.stamina = f.max_stamina
-    elif oid == 'ice':
-        f.cap = min(100.0, f.cap + 8)
-        f.health = min(f.cap, f.health + 12)
-    elif oid in CORNER_OPTS:
-        f.mods[oid] = True
+    planes.apply_plan(f, oid)
 
 
 def trainer_speech(m, f, o, reads):
@@ -148,14 +86,14 @@ def trainer_speech(m, f, o, reads):
 
 
 class Corner:
-    OPT_H = 9
+    OPT_H = 12
 
     def __init__(self, match):
         self.m = match
         p, c = match.p, match.c
         self.f = p
         reads = match.ai_c.reads_round if hasattr(match.ai_c, 'reads_round') else 0
-        self.opts = corner_options(p, c, reads)
+        self.opts = corner_options(p, c, reads, match)
         self.rec = max(range(len(self.opts)), key=lambda i: self.opts[i]['score'])
         self.sel = self.rec
         self.speech = trainer_speech(match, p, c, reads)
@@ -165,9 +103,10 @@ class Corner:
         self.done_t = 0.0
         self.auto = match.demo
         # la esquina rival
-        c_opts = corner_options(c, p, 0)
+        c_opts = corner_options(c, p, 0, match)
         self.c_choice = match.ai_c.corner_choice(c_opts)
-        self.c_title = next(o['title'] for o in c_opts if o['id'] == self.c_choice)
+        self.c_opt = next(o for o in c_opts if o['id'] == self.c_choice)
+        self.c_title = self.c_opt['title']
         self.parts = []
         self.bg = None
         for f in (p, c):
@@ -179,7 +118,7 @@ class Corner:
     def choose(self, i, timeout=False):
         self.chosen = self.opts[i]['id']
         self.sel = i
-        r = CORNER_REPLY[self.chosen]
+        r = planes.reply(self.chosen)
         self.reply = ("¡Se acabó el tiempo! Hacemos lo mío. " if timeout else "") + r
         self.done_t = 0.0
 
@@ -401,7 +340,7 @@ class Corner:
         fr.text(0, oy, '─' * cols, 0x5A5A7A, C_PANEL)
         if self.chosen is None:
             rem = max(0.0, CORNER_TIME - self.t)
-            bar_w = min(40, cols - 30)
+            bar_w = max(10, min(40, cols - 75))
             n = int(bar_w * rem / CORNER_TIME)
             col = C_GOOD if rem > 10 else (C_WARN if rem > 5 else C_BAD)
             lbl = f"DECIDE · {int(math.ceil(rem)):2d} s "
@@ -412,18 +351,29 @@ class Corner:
             if int(self.done_t * 2) % 2 == 0 or self.done_t < 1.0:
                 fr.text(2, oy + 1, lbl, C_GOOD, C_PANEL, True)
         for i, o in enumerate(self.opts):
-            yy = oy + 2 + i * 2
+            yy = oy + 2 + i * 3
             sel = i == self.sel
             star = "   ◀ te lo recomiendo" if i == self.rec else ""
-            if self.chosen is not None and not sel:
-                fg = 0x55556A
-            else:
-                fg = C_GOLD if sel else C_WHITE
+            dim = self.chosen is not None and not sel
+            fg = 0x55556A if dim else (C_GOLD if sel else C_WHITE)
             mark = "▶" if sel else " "
-            fr.text(2, yy, f"{mark} {i + 1}. {o['title']}", fg, C_PANEL, sel)
-            fr.text(6, yy + 1, o['desc'] + star, C_DIM if not star else 0x9ECB7A, C_PANEL)
-        side_txt = f"Esquina azul: {self.c_title.lower()}"
-        fr.text(max(2, cols - len(side_txt) - 2), oy + 2, side_txt, C_BLUE, C_PANEL)
+            fr.text(2, yy + 1, mark, fg, C_PANEL, sel)
+            T = TIPOS[o['tipo']]
+            for r, row in enumerate(logo_rows(o['tipo'], C_PANEL)):
+                for x, (ch, cf, cb) in enumerate(row):
+                    if dim:
+                        cf, cb = shade(cf, 0.35) if cf != C_PANEL else cf, shade(cb, 0.35) if cb != C_PANEL else cb
+                    fr.text(4 + x, yy + r, ch, cf, cb)
+            fr.text(14, yy, f"{i + 1}. {o['title']}", fg, C_PANEL, sel)
+            fr.text(14 + len(o['title']) + 5, yy, f"· {T['name']}", shade(T['color'], 0.4) if dim else T['color'],
+                    C_PANEL, True)
+            fr.text(17, yy + 1, o['desc'] + star, C_DIM if not star else 0x9ECB7A, C_PANEL)
+        ct = TIPOS[self.c_opt['tipo']]
+        side_txt = f"Esquina azul: {self.c_title.lower()} "
+        tn = f"· {ct['name']}"
+        sx = max(2, cols - len(side_txt) - len(tn) - 2)
+        fr.text(sx, oy + 1, side_txt, C_BLUE, C_PANEL)
+        fr.text(sx + len(side_txt), oy + 1, tn, ct['color'], C_PANEL, True)
         hint = "1/2/3 o W/S + ENTER para elegir"
         if self.chosen is None:
-            fr.text(max(2, cols - len(hint) - 2), oy + 4, hint, C_DIM, C_PANEL)
+            fr.text(max(2, cols - len(hint) - 2), rows - 1, hint, C_DIM, C_PANEL)

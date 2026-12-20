@@ -21,6 +21,7 @@ from .people import person_pose
 from .fighter import Fighter
 from .ai import AI
 from .corner import apply_corner, Corner
+from .planes import attack_mult, block_mult, defend_mult
 from .controls import FOOT_ACTIONS, PUNCH_ACTIONS, VS_KEYS, key, label
 from .narrator import Narrator
 from .settings import opt
@@ -381,10 +382,7 @@ class Match(MatchView):
             att.counter_t = 0.0
         if counter:
             dmg *= 1.75 if 'counter' in att.mods else 1.45
-        if 'press' in att.mods:
-            dmg *= 1.08
-        if not head and 'body' in att.mods:
-            dmg *= 1.15
+        dmg *= attack_mult(self, att, dfn, att.cur, head, bonus) * defend_mult(dfn, head)
         if att.sw_t > 0:
             dmg *= 1.12                               # segundo aire: pega con todo
         if dfn.sw_t > 0:
@@ -410,7 +408,7 @@ class Match(MatchView):
             through = True          # entra por un lado de la guardia
             dmg *= 0.85
         if head and guarding and not through:
-            def_k = 1.25 - 0.05 * dfn.prof.defense
+            def_k = (1.25 - 0.05 * dfn.prof.defense) * block_mult(dfn)
             dfn.health = max(0.5, dfn.health - dmg * 0.10 * def_k)
             dfn.stamina = max(0.0, dfn.stamina - dmg * 0.55 * def_k)
             dfn.state = 'block'

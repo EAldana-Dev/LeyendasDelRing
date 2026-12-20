@@ -27,6 +27,7 @@ from leyendas.match import Match                 # noqa: E402
 from leyendas import career, controls, records   # noqa: E402
 from leyendas import achievements, data, replays, roster, tournament   # noqa: E402
 from leyendas.editor import FIELDS, RosterScene  # noqa: E402
+from leyendas.terminal import Frame              # noqa: E402
 
 DT = 1 / 30
 _now = [1000.0]
@@ -324,9 +325,49 @@ def main():
     prueba_analista(sizes)
     prueba_historicas(sizes)
     prueba_versus(sizes)
+    prueba_planes(sizes)
     prueba_promesa(sizes)
 
     print(f"\nTodo bien. (archivos temporales en {TMP})")
+
+
+def prueba_planes(sizes):
+    from leyendas import planes
+    from leyendas.corner import Corner
+    print("Planes de la esquina:")
+    random.seed(5)
+    app = App(None)
+    app.start_match(0, 1, [1, 0, 1])
+    m = app.scene
+    m.last_rs = (m.p.rs, m.c.rs)
+    vistos, tipos = set(), set()
+    for _ in range(200):
+        m.c.health = random.uniform(10, 100)
+        m.p.rs['thrown'] = random.randint(0, 40)
+        co = Corner(m)
+        check_quiet(len(co.opts) == 3 and co.opts[0]['tipo'] == 'recup', "recuperación + dos planes")
+        check_quiet(co.opts[1]['tipo'] != co.opts[2]['tipo'], "los dos planes son de tipos distintos")
+        for o in co.opts:
+            vistos.add(o['id'])
+            tipos.add(o['tipo'])
+        planes.apply_plan(m.p, co.opts[1]['id'])
+        m.p.mods = {}
+    check(len(vistos) >= 18 and tipos == set(planes.TIPOS), f"variedad: {len(vistos)} planes, {len(tipos)} tipos")
+    for cols, rows in sizes:
+        fr = Frame(cols, rows)
+        Corner(m).render(fr)
+    check(True, "la esquina se dibuja con el logo de cada tipo")
+    m.p.mods = {'jab': True}
+    check(planes.attack_mult(m, m.p, m.c, 'jab', True, None) > 1.3 and planes.cost_mult(m.p, 'jab') < 1,
+          "el plan del jab pega más y gasta menos")
+    m.c.mods = {'guard': True}
+    check(planes.block_mult(m.c) < 1, "guardia de hierro")
+    m.p.mods = m.c.mods = {}
+
+
+def check_quiet(cond, what):
+    if not cond:
+        raise AssertionError(what)
 
 
 def prueba_pesos():

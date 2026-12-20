@@ -74,6 +74,8 @@ class AI:
         if len(self.hist) >= 3 and all(h == act for h in self.hist[-3:]):
             conf = max(conf, 0.75)
         self.hist = (self.hist + [act])[-40:]
+        if 'tempo' in o.mods:
+            conf *= 0.5                # cambia el ritmo: cuesta leerlo
         return act, (conf if conf >= 0.45 else 0.0)
 
     def on_read(self, act, conf):
@@ -176,7 +178,8 @@ class AI:
             self.seen_fw = o.fw_id
             if o.in_reach(f, 'cross', 0.2, 0.1):
                 reads = random.random() < 0.03 * f.prof.defense * (0.5 + d['react'])
-                if not reads and random.random() < d['react'] * (0.55 + 0.05 * f.prof.defense) + 0.15:
+                bite = 0.15 + (0.15 if 'feint' in o.mods else 0.0)
+                if not reads and random.random() < d['react'] * (0.55 + 0.05 * f.prof.defense) + bite:
                     f.reacted_fw = o.fw_id
                     self.react_head()
         if (not lost and o.state == 'punch' and o.phase == 'recovery' and not self.plan

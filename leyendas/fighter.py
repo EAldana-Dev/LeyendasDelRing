@@ -8,6 +8,7 @@ from .config import RING_D, RING_MIN, RING_W
 from .util import angdiff, clamp
 from .data import FOOTWORK, PUNCHES
 from .damage import blind
+from .planes import cost_mult as plan_cost
 
 
 def new_stats():
@@ -212,7 +213,10 @@ class Fighter:
 
     def start_punch(self, kind):
         p = PUNCHES[kind]
-        cost = p['cost'] * self.cost_mult * (1.10 if 'press' in self.mods else 1.0)
+        cost = p['cost'] * self.cost_mult * plan_cost(self, kind)
+        # cuántos golpes lleva seguidos (para el plan de combinaciones)
+        self.combo_n = getattr(self, 'combo_n', 0) + 1 if self.anim - getattr(self, 'combo_t', -9.0) < 0.9 else 1
+        self.combo_t = self.anim
         skill = getattr(self.prof, 'skill', None)
         if skill is not None:
             cost *= 1.15 - 0.05 * skill.get(kind, 0.0)        # técnica del golpe (modo promesa)
@@ -247,7 +251,7 @@ class Fighter:
 
     def start_foot(self, kind, dirv=0):
         F = FOOTWORK[kind]
-        cost = F['cost'] * self.cost_mult * (0.65 if 'move' in self.mods else 1.0)
+        cost = F['cost'] * self.cost_mult * plan_cost(self, kind)
         if self.stamina < cost:
             self.no_air = 0.9
             return False
@@ -306,7 +310,7 @@ class Fighter:
         if self.stamina < 5:
             self.no_air = 0.9
             return False
-        self.stamina -= 5 * self.cost_mult
+        self.stamina -= 5 * self.cost_mult * plan_cost(self, 'slip')
         self.slip_side = random.choice((-1, 1))
         self.state = 'slip'
         self.st = 0.0

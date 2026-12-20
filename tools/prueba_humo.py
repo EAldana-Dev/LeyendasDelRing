@@ -67,6 +67,31 @@ def run(app, steps, script=None, sizes=((160, 48),), every=15, until=None):
     return True
 
 
+def play_costal(app, sizes, frames, until=None):
+    """Juega la sesión del costal como un alumno perfecto: aprieta lo que pide el entrenador a tiempo."""
+    from leyendas.costal import BEAT_AT
+    K = controls.key
+    d = app.scene.drill
+    for i in range(frames):
+        if d.done or (until and until()):
+            return
+        keys = []
+        s = d.cur()
+        if s is not None and d.wait <= 0 and d.end_t is None:
+            typ = s['t']
+            if typ == 'tap':
+                keys = [K(s['a'])]
+            elif typ == 'chord':
+                keys = [K(s['a'][0]), K(s['a'][1])]
+            elif typ == 'mash':
+                keys = [K(s['a'])]
+            elif typ == 'beat' and d.beat_pos() >= BEAT_AT - d.beat_half() * 0.4:
+                keys = [K(s['a'])]
+            elif typ == 'react' and d.tok['fired']:
+                keys = [K(s['a'])]
+        run(app, 1, {0: keys}, sizes=sizes, every=1 if i % 60 == 0 else 99)
+
+
 def check(cond, what):
     if not cond:
         raise AssertionError(what)
@@ -599,18 +624,19 @@ def prueba_promesa(sizes):
     sc.panel = None
     c['event'] = None
 
-    # costal interactivo
+    # costal de verdad: el entrenador canta combinaciones
+    from leyendas.costal import CostalScene
+    K = controls.key
     sc.sel = [a for a, _ in sc.items()].index('bag')
     run(app, 6, {1: ['enter'], 3: ['enter']}, sizes=sizes, every=1)
-    m = app.scene
-    check(isinstance(m, Match) and m.training and m.drill and m.drill.kind == 'bag', "entra al costal")
-    K = controls.key
-    keys = [K('jab'), K('cross'), K('jab'), K('bjab'), K('hook'), K('upper')]
-    for _ in range(10):                  # el costal se aleja con los golpes: vuelve a acercarte
-        m.p.x, m.p.z, m.c.x, m.c.z = 2.5, 2.2, 3.1, 2.2
-        run(app, 150, {i: [keys[(i // 12) % len(keys)]] for i in range(0, 150, 12) if i < 80}, sizes=sizes, every=40)
-    check(m.drill.done and sum(m.drill.landed.values()) > 5, f"sesión de costal: {m.drill.summary()}")
-    check('hook' not in m.drill.landed, "el gancho está bloqueado hasta aprenderlo")
+    cs = app.scene
+    check(isinstance(cs, CostalScene) and cs.drill.kind == 'bag', "entra al costal con el entrenador")
+    acts = [a for s in cs.drill.seq for a in (s['a'] if s['t'] == 'chord' else (s['a'],))]
+    check(all(a in c['known'] for a in acts), "solo pide golpes que ya sabes")
+    play_costal(app, sizes, frames=2000)
+    d = cs.drill
+    check(d.done and d.combos >= 5 and sum(d.landed.values()) > 5, f"sesión de costal: {d.summary()}")
+    check('hook' not in d.landed, "no pide el gancho antes de aprenderlo")
     sk0 = c['skill']['jab']
     run(app, 4, {1: ['enter']}, sizes=sizes, every=1)
     check(isinstance(app.scene, PromesaScene) and c["skill"]["jab"] > sk0, "la técnica del jab sube")
@@ -619,8 +645,8 @@ def prueba_promesa(sizes):
     sc.t = 1.0
     c['event'] = None
 
-    # lección: gancho (una o dos sesiones)
-    for _ in range(3):
+    # lección: gancho. Equivocarse castiga; de memoria las teclas se ocultan
+    for vuelta in range(6):
         if 'hook' in c['known']:
             break
         sc.sel = [a for a, _ in sc.items()].index('learn')
@@ -628,11 +654,17 @@ def prueba_promesa(sizes):
         check(sc.panel == 'learn_pick', "elegir qué aprender")
         sc.psel = P.learnable(c).index('hook')
         run(app, 6, {1: ['enter'], 3: ['enter']}, sizes=sizes, every=1)
-        m = app.scene
-        check(isinstance(m, Match) and m.drill.move == 'hook', "lección de gancho")
-        for _ in range(10):
-            m.p.x, m.p.z, m.c.x, m.c.z = 2.5, 2.2, 3.1, 2.2
-            run(app, 150, {i: [K('hook')] for i in range(0, 150, 12)}, sizes=sizes, every=40)
+        cs = app.scene
+        d = cs.drill
+        check(isinstance(cs, CostalScene) and d.move == 'hook', "lección de gancho en el costal")
+        if vuelta == 0:
+            run(app, 100, sizes=sizes, every=50)               # el entrenador explica
+            run(app, 2, {0: [K('upper')]}, sizes=sizes)        # tecla equivocada
+            check(d.mistakes == 1 and d.ti == 0, "una tecla equivocada reinicia la secuencia")
+            play_costal(app, sizes, frames=3000, until=lambda: d.phase >= 1)
+            check(d.phase >= 1 and d.hidden(), "pasa a DE MEMORIA y oculta las teclas")
+        play_costal(app, sizes, frames=4000)
+        check(d.done, f"lección terminada: {d.summary()}")
         run(app, 4, {1: ['enter']})
         sc = app.scene
         sc.panel = None

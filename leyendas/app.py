@@ -19,6 +19,7 @@ from .promesa import (
     save_promesa,
 )
 from .promesa_scene import PromesaScene
+from .costal import CostalScene
 from . import historicas as HIS
 from .enciclopedia import EncyclopediaScene
 from .options import OptionsScene
@@ -95,6 +96,9 @@ class App:
 
     def start_promesa_gym(self, kind, move):
         c = self.promesa
+        if kind in ('bag', 'learn'):            # el costal de verdad, con tu entrenador
+            self.scene = CostalScene(self, c, kind, move)
+            return
         drill = GymDrill(c, kind, move)
         # compañero de gimnasio: el rival de nivel más parecido al tuyo
         pool = sorted(c['rivals'], key=lambda r: abs(r['pts'] - c['pts']))
@@ -153,7 +157,9 @@ class App:
         elif res == 'promesa':
             sc = self.scene
             lines = None
-            if isinstance(sc, Match) and sc.back == 'promesa' and self.promesa:
+            if isinstance(sc, CostalScene) and self.promesa:
+                lines = [apply_drill(self.promesa, sc.drill)]
+            elif isinstance(sc, Match) and sc.back == 'promesa' and self.promesa:
                 if sc.training:
                     lines = [apply_drill(self.promesa, sc.drill)]
                 else:
@@ -191,7 +197,8 @@ class App:
             self.scene = PromesaScene(self, self.promesa, [
                 f"¡Bienvenido al gimnasio, {self.promesa['me']['short'].title()}!",
                 "Tienes 19 años, dos guantes y un sueño. Cada acción es una semana.",
-                "Solo sabes tirar jab, recto y jab al cuerpo: lo demás lo aprendes con tu entrenador (APRENDER).",
+                "Solo sabes tirar jab, recto y jab al cuerpo: lo demás te lo enseña tu entrenador en el costal",
+                "(APRENDER): te dice qué teclas, cuáles van juntas y cuándo, y luego lo haces de memoria.",
                 "Entrena en el costal y en el sparring (◆: lo haces tú, o lo simulas), cuida la fatiga y el ánimo,",
                 "firma peleas con el promotor, sube en el ranking... y ve por el título mundial.",
             ])

@@ -11,6 +11,7 @@ from .arena import menu_bg
 from .fighter import DummyMatch, Fighter
 from .roster import STAT_KEYS
 from . import promesa as P
+from .costal import TECNICAS
 
 BORDER = 0x5A5A7A
 
@@ -480,15 +481,17 @@ class PromesaScene:
         if act == 'learn':
             L = P.LESSONS[self.pending_move]
             have = self.c['learn'].get(self.pending_move, 0)
-            where = "en el costal" if L['mode'] == 'bag' else "con un sparring que te tira jabs"
-            self.ctext(fr, y0 + 3, f"Lo practicas {where}. Progreso: {have:.0f}/{L['reps']}", C_WHITE)
-            self.ctext(fr, y0 + 4, L['tip'][:w - 4], C_INFO)
+            where = "con las manoplas" if TECNICAS[self.pending_move].get('manoplas') else "en el costal"
+            self.ctext(fr, y0 + 3, f"Tu entrenador te lo enseña {where}. Progreso: {have:g}/{L['reps']}", C_WHITE)
+            self.ctext(fr, y0 + 4, "Copia, luego de memoria y luego contra el reloj: solo cuentan las limpias", C_INFO)
         else:
             self.ctext(fr, y0 + 3, P.ACT[act][2][:w - 4], C_WHITE)
-            dur = "60" if act == 'spar' else "45"
+            dur = "60" if act == 'spar' else "50"
             self.ctext(fr, y0 + 4, f"Sesión de {dur} segundos: mientras mejor lo hagas, más subes", C_INFO)
         self.ctext(fr, y0 + 6, "[ENTER] Entrar al gimnasio (lo haces tú)", C_GOOD, True)
-        self.ctext(fr, y0 + 7, "[S] Simular la semana (rinde menos)", C_WHITE)
+        sim = ("[S] Simular la semana (sin tu entrenador viéndote: 1 repetición)" if act == 'learn'
+               else "[S] Simular la semana (rinde menos)")
+        self.ctext(fr, y0 + 7, sim, C_WHITE)
         self.ctext(fr, y0 + 9, "[ESC] Volver", C_DIM)
 
     def draw_learn_pick(self, fr):
@@ -500,8 +503,8 @@ class PromesaScene:
             sel = i == self.psel
             L = P.LESSONS[k]
             have = c['learn'].get(k, 0)
-            where = "costal" if L['mode'] == 'bag' else "sparring"
-            t = f"{P.move_name(k):<19} {'[' + P.move_key(k) + ']':<8} {have:>2.0f}/{L['reps']} · {where}"
+            where = "manoplas" if TECNICAS[k].get('manoplas') else "costal"
+            t = f"{P.move_name(k):<19} {'[' + P.move_key(k) + ']':<8} {have:>4g}/{L['reps']} · {where}"
             fr.text(x0 + 4, y0 + 3 + i, ("» " if sel else "  ") + t, C_GOLD if sel else C_WHITE, C_PANEL, sel)
         y = y0 + 4 + len(opts)
         if locked:
@@ -620,7 +623,7 @@ class PromesaScene:
                 L = P.LESSONS.get(k)
                 have = c['learn'].get(k, 0)
                 if L and all(r in c['known'] for r in L['req']):
-                    t = f"por aprender ({have:.0f}/{L['reps']}): APRENDER en el gimnasio"
+                    t = f"por aprender ({have:g}/{L['reps']}): APRENDER en el gimnasio"
                     col = C_WARN
                 else:
                     req = ", ".join(P.move_name(r) for r in (L['req'] if L else ()))

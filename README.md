@@ -43,8 +43,8 @@ Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO
 - **Crear boxeador**: nombre, apodo, país, estilo, estatura, alcance, complexión, 44 puntos para repartir en 5 atributos, piel, cabello, barba, bigote y los colores del short, los guantes, las botas y las calcetas, con vista previa en vivo. Tus boxeadores aparecen en todos los modos.
 - **Torneo de 8**: eliminación directa (cuartos a 3 rounds, semifinal a 4 y final a 6); las demás peleas del cuadro se simulan según el nivel de cada boxeador.
 - **Carrera de PROMESA** (la más completa): creas a tu boxeador con un *talento* (pegador nato, manos rápidas, mentón de hierro, pulmón de acero o escurridizo) y empiezas a los 19 años, con todo por aprender. Cada acción es una semana:
-  - **Gimnasio** ◆: costal (tu entrenador pide combinaciones y tú las conectas) o sparring (esquivas, contras y lo haces fallar), jugando tú o simulando la semana (rinde menos);
-  - **Aprender golpes**: solo sabes jab, recto y jab al cuerpo. El gancho, el uppercut, los golpes al cuerpo, la esquiva y el juego de pies se aprenden en lecciones; cada golpe tiene su **técnica** (0-5), que da más daño y gasta menos aire;
+  - **Gimnasio** ◆: el **costal de verdad**, con tu entrenador al lado cantándote combinaciones de lo que ya sabes (cada vez más largas y con menos tiempo mientras sostengas la racha), o sparring en el ring (esquivas, contras y lo haces fallar); jugando tú o simulando la semana (rinde menos);
+  - **Aprender golpes** (minijuego): solo sabes jab, recto y jab al cuerpo. El gancho, el uppercut, los golpes al cuerpo, la esquiva y el juego de pies te los enseña tu entrenador en el costal (o con las manoplas) como una secuencia de pasos: teclas sueltas, **dos teclas juntas** (A+L), **ráfagas** (×3), golpes **al ritmo** del costal (♪) y **reflejos** cuando te tira la manopla (¡YA!). Tres fases: *mira y copia* (te dice cada tecla), *de memoria* (ya no te las dice) y *contra el reloj*. Solo cuentan las repeticiones limpias; un error reinicia la secuencia y varios seguidos te regresan de fase. Cada golpe pide 2 lecciones como mínimo (simulada, la semana apenas cuenta 1 repetición). Un mejor entrenador da más margen. Cada golpe tiene su **técnica** (0-5), que da más daño y gasta menos aire;
   - correr, pesas, descansar, prensa y redes (fama y patrocinios) o trabajar medio tiempo;
   - **fatiga, ánimo y lesiones**: llegar agotado o desanimado a la pelea te quita atributos ese día;
   - **ofertas del promotor** (cómoda, pareja o de riesgo), **conferencia de prensa** antes de cada pelea (respetuoso, confiado o provocador), **eventos con decisiones** (fiestas, patrocinadores, lesiones, la familia, peleas de reemplazo, dar el peso…);
@@ -92,6 +92,7 @@ leyendas/
   editor.py            crear y editar boxeadores (y crear tu promesa)
   promesa.py           carrera de promesa: semanas, gimnasio, golpes, ranking, ofertas, prensa, eventos, retiro
   promesa_scene.py     pantalla de la carrera de promesa
+  costal.py            el costal con tu entrenador: lecciones (minijuego) y combinaciones
   historicas.py        peleas históricas: escenarios, objetivos y su pantalla
   enciclopedia.py      fichas de las leyendas con datos reales
   analista.py          el analista: consejos técnicos durante la pelea

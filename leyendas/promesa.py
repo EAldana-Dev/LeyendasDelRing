@@ -48,19 +48,19 @@ START_KNOWN = ('jab', 'cross', 'bjab')
 START_SKILL = {'jab': 1.0, 'cross': 0.8, 'bjab': 0.6}
 SKILL_MAX = 5.0
 
-# lo que se aprende en el gimnasio: requisitos, repeticiones y dónde (costal o sparring)
+# lo que se aprende en el gimnasio: requisitos y repeticiones limpias (la lección está en costal.py)
 LESSONS = {
-    'hook':     dict(req=(), reps=12, mode='bag', tip="Gira la cadera y el pie de adelante: el golpe sale del cuerpo"),
-    'bcross':   dict(req=(), reps=10, mode='bag', tip="Dobla las rodillas, no la cintura: baja con las piernas"),
-    'stepin':   dict(req=(), reps=8, mode='bag', tip="Entra y pega en el mismo tiempo: la entrada da más daño"),
-    'slip':     dict(req=(), reps=8, mode='spar', tip="Esquiva el jab del sparring justo cuando lo suelta"),
-    'stepback': dict(req=(), reps=8, mode='spar', tip="Sal de su alcance cuando tire: si falla, contragolpea"),
-    'body':     dict(req=('hook',), reps=12, mode='bag', tip="El gancho al hígado: baja el hombro y clávalo"),
-    'upper':    dict(req=('hook',), reps=12, mode='bag', tip="De abajo hacia arriba, empujando con las piernas"),
-    'bupper':   dict(req=('upper',), reps=10, mode='bag', tip="Uppercut al plexo: corto y con todo el cuerpo"),
-    'feint':    dict(req=('stepin',), reps=8, mode='bag', tip="Amaga y pega enseguida: la finta abre la guardia"),
-    'pivot':    dict(req=('stepin',), reps=8, mode='bag', tip="Gira sobre el pie de adelante y pega desde el ángulo"),
-    'dpivot':   dict(req=('pivot',), reps=8, mode='bag', tip="Avanza girando: el ángulo doble atraviesa guardias"),
+    'hook':     dict(req=(), reps=16, mode='bag', tip="Gira la cadera y el pie de adelante: el golpe sale del cuerpo"),
+    'bcross':   dict(req=(), reps=14, mode='bag', tip="Dobla las rodillas, no la cintura: baja con las piernas"),
+    'stepin':   dict(req=(), reps=12, mode='bag', tip="Entra y pega en el mismo tiempo: la entrada da más daño"),
+    'slip':     dict(req=(), reps=12, mode='spar', tip="Esquiva el jab del sparring justo cuando lo suelta"),
+    'stepback': dict(req=(), reps=12, mode='spar', tip="Sal de su alcance cuando tire: si falla, contragolpea"),
+    'body':     dict(req=('hook',), reps=16, mode='bag', tip="El gancho al hígado: baja el hombro y clávalo"),
+    'upper':    dict(req=('hook',), reps=16, mode='bag', tip="De abajo hacia arriba, empujando con las piernas"),
+    'bupper':   dict(req=('upper',), reps=14, mode='bag', tip="Uppercut al plexo: corto y con todo el cuerpo"),
+    'feint':    dict(req=('stepin',), reps=12, mode='bag', tip="Amaga y pega enseguida: la finta abre la guardia"),
+    'pivot':    dict(req=('stepin',), reps=12, mode='bag', tip="Gira sobre el pie de adelante y pega desde el ángulo"),
+    'dpivot':   dict(req=('pivot',), reps=14, mode='bag', tip="Avanza girando: el ángulo doble atraviesa guardias"),
 }
 
 
@@ -430,9 +430,11 @@ def fmt_gains(before, c):
 # ── actividades de la semana ─────────────────────────────────────────────────
 # (id, nombre, descripción, fatiga, interactiva)
 ACTIVITIES = [
-    ('bag', "Costal", "Técnica y combinaciones: sube cada golpe, potencia y velocidad", 12, True),
+    ('bag', "Costal", "Tu entrenador te canta combinaciones: sube la técnica de cada golpe, potencia y velocidad",
+     12, True),
     ('spar', "Sparring", "Esquivas, defensa y contragolpe: sube defensa y mentón", 18, True),
-    ('learn', "Aprender un golpe nuevo", "Tu entrenador te enseña un golpe o un movimiento", 10, True),
+    ('learn', "Aprender un golpe nuevo", "En el costal con tu entrenador: te enseña los pasos (teclas, dos juntas, "
+     "al ritmo, reflejos) y luego lo haces de memoria", 10, True),
     ('run', "Correr y acondicionamiento", "Sube la resistencia (y un poco la velocidad)", 14, False),
     ('weights', "Pesas", "Sube la potencia (y un poco el mentón)", 14, False),
     ('rest', "Descansar", "Baja mucho la fatiga, sube el ánimo y sanas más rápido", -30, False),
@@ -468,7 +470,7 @@ def sim_activity(c, act, rng, perf=None, drill=None):
         gain(c, 'speed', 0.35 * mult)
         if drill:
             for k, n in drill.landed.items():
-                skill_gain(c, k, 0.012 * n)
+                skill_gain(c, k, 0.012 * min(n, 30))     # tope por golpe: la técnica sube de a poco
         else:
             for k in c['known']:
                 if k in PUNCHES:
@@ -487,14 +489,14 @@ def sim_activity(c, act, rng, perf=None, drill=None):
             msgs.append("Te abrieron la ceja en el sparring: 1-2 semanas sin entrenar.")
     elif act == 'learn':
         move = drill.move if drill else c.get('learning') or learnable(c)[0]
-        reps = drill.reps if drill else LESSONS[move]['reps'] * 0.4
+        reps = drill.reps if drill else 1.0      # sin el entrenador viéndote se aprende poquito
         if learn_progress(c, move, reps):
             msgs.append(f"¡APRENDISTE {move_name(move).upper()}! Ya lo puedes usar en las peleas.")
             add_news(c, f"Aprendiste {move_name(move).lower()}.")
         else:
             left = LESSONS[move]['reps'] - c['learn'][move]
-            msgs.append(f"{move_name(move)}: {c['learn'][move]:.0f}/{LESSONS[move]['reps']} "
-                        f"(te faltan {left:.0f} repeticiones buenas).")
+            msgs.append(f"{move_name(move)}: {c['learn'][move]:g}/{LESSONS[move]['reps']} "
+                        f"(te faltan {left:g} repeticiones limpias).")
         gain(c, 'speed', 0.1 * mult)
     elif act == 'run':
         gain(c, 'stamina', 0.7)

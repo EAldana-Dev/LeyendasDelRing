@@ -296,6 +296,7 @@ def main():
     prueba_anunciador(sizes)
     prueba_enciclopedia(sizes)
     prueba_camara_lenta(sizes)
+    prueba_analista(sizes)
     prueba_historicas(sizes)
     prueba_versus(sizes)
     prueba_promesa(sizes)
@@ -407,6 +408,59 @@ def prueba_camara_lenta(sizes):
     m.start_kd(m.c, m.p)
     check(m.slowmo == 0, "se puede apagar en OPCIONES")
     SETTINGS['camara_lenta'] = True
+
+
+def prueba_analista(sizes):
+    print("El analista:")
+    app = App(None)
+    app.start_match(0, 1, [0, 0, 1])
+    m = app.scene
+    a = m.analyst
+    check(a is not None, "hay analista en la pelea contra la CPU")
+    p, c = m.p, m.c
+    for _ in range(9):
+        p.cur = 'jab'
+        a.event('miss', p, c, kind='jab')
+    a.analyze()
+    check("Fallas mucho" in a.line, a.line)
+    a.reset()
+    for _ in range(8):
+        a.event('land', p, c, kind='jab')
+    a.analyze()
+    check("puro jab" in a.line, a.line)
+    a.reset()
+    for _ in range(3):
+        a.event('land', c, p, kind='cross', head=True, counter=True)
+    a.analyze()
+    check("contragolpeando" in a.line, a.line)
+    a.reset()
+    for _ in range(3):
+        a.event('land', c, p, kind='cross', head=True, counter=True)
+    said = a.analyze()
+    check(not said or "contragolpeando" not in said, "no repite el mismo consejo enseguida")
+    a.reset()
+    for _ in range(4):
+        a.event('land', p, c, kind='hook')
+    a.event('miss', p, c, kind='hook')
+    a.analyze()
+    check("entrando limpio" in a.line and a.good, a.line)
+    for cols, rows in sizes:
+        app.frame(cols, rows)
+    # en una pelea de verdad dice algo
+    app.start_match(0, 1, [0, 0, 1])
+    m = app.scene
+    pool = ['j', 'k', 'l', 'i', 'u', 'm', 'o', ' ']
+    rnd = random.Random(9)
+    said = set()
+    for _ in range(30 * 50 // 15):
+        run(app, 15, {i: [rnd.choice(pool)] for i in range(0, 15, 3)}, sizes=((160, 48),), every=15)
+        if m.phase in ('over', 'replay'):
+            break
+        if m.analyst.line:
+            said.add(m.analyst.line)
+    check(said, f"en la pelea dijo {len(said)} consejo(s): {sorted(said)[0][:60]}…")
+    app.start_match(0, 1, [0, 0, 1], versus=True)
+    check(app.scene.analyst is None, "en 2 jugadores no hay analista")
 
 
 def prueba_historicas(sizes):

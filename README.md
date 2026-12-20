@@ -25,12 +25,13 @@ Se ve mejor en una terminal de 160x48 o más (el mínimo es 100x30).
 | Q / E | pivote / pivote dinámico | H | segundo aire |
 | F / R / C | finta / entrada / salida | P / ESC | pausa |
 
-Todas (menos las flechas y ESC) se cambian en **OPCIONES**, que también activa o desactiva el sonido, el narrador, las faltas, la sangre y la cámara lenta.
+Todas (menos las flechas y ESC) se cambian en **OPCIONES**, que también activa o desactiva el sonido, el narrador, las faltas, la sangre, la cámara lenta y el analista.
 
 Al terminar una pelea: **T** tarjetas por round, **V** ver la repetición del KO, **G** guardarla.
 
 ## Qué hay
 
+- **El analista**: un segundo comentarista que cada ~12 s revisa tu pelea y te dice lo más importante: que repites el mismo golpe, que fallas mucho, que te contragolpean, que te conectan con la guardia abajo, que te trabajan al cuerpo, que te estás quedando sin aire o en las cuerdas… y también lo que sí te funciona. Se apaga en OPCIONES.
 - **Cámara lenta en vivo**: cuando un golpe manda a alguien a la lona, el tiempo se frena un segundo y medio, con colores lavados y franjas de cine (ENTER la corta; se apaga en OPCIONES).
 - **Enciclopedia de leyendas**: la ficha de cada leyenda (apodo, años de carrera, categoría, récord real, estilo y atributos). Sus datos históricos se desbloquean al vencerla en cualquier modo; vencer a las 21 da el logro «Panteón».
 - **Presentación del anunciador** antes del primer round: «¡Señoras y señores!», cada esquina con su país, categoría y récord (el real de cada leyenda o el tuyo en la carrera de promesa), el cara a cara con las instrucciones del réferi y la campana. ENTER la salta.
@@ -91,6 +92,7 @@ leyendas/
   promesa_scene.py     pantalla de la carrera de promesa
   historicas.py        peleas históricas: escenarios, objetivos y su pantalla
   enciclopedia.py      fichas de las leyendas con datos reales
+  analista.py          el analista: consejos técnicos durante la pelea
   tournament.py        torneo de 8
   replays.py           repeticiones guardadas
   records.py           estadísticas globales

@@ -25,6 +25,7 @@ from .controls import FOOT_ACTIONS, PUNCH_ACTIONS, VS_KEYS, key, label
 from .narrator import Narrator
 from .settings import opt
 from .match_view import MatchView
+from .analista import Analyst
 
 
 SNAP_KEYS = ('x', 'z', 'ang', 'state', 'st', 'sdur', 'cur', 'phase', 'pt', 'durs', 'vis_R', 'guard_amt',
@@ -111,6 +112,7 @@ class Match(MatchView):
         self.msg_t = 0.0
         self.hitstop = 0.0
         self.slowmo = 0.0              # cámara lenta (segundos reales que le quedan)
+        self.analyst = (Analyst(self) if opt('analista') and not (demo or training or versus) else None)
         self.shake = 0.0
         self.paused = False
         self.result = None
@@ -332,11 +334,13 @@ class Match(MatchView):
                 dfn.counter_t = 0.75
                 hx, hy = self.point(dfn, 'head')
                 self.float_text("¡FALLÓ!", hx, hy - 10, C_INFO)
+                self.note('whiff', att, dfn)
                 if self.drill and dfn is self.p:
                     self.drill.event('whiff', self)
                 if self.is_human(dfn):
                     self.msg("¡Lo hiciste fallar con los pies! Contragolpea YA", C_GOOD, 1.6)
                 return
+            self.note('miss', att, dfn)
             if player_att and p['power']:
                 self.msg(f"{p['name']} al aire... fallar cansa", C_DIM, 1.2)
             return
@@ -347,6 +351,7 @@ class Match(MatchView):
             self.float_text("ESQUIVA", hx, hy - 6, C_INFO)
             if self.narr.chance(0.35):
                 self.say('slip', dfn, att)
+            self.note('slip', att, dfn)
             if self.drill and dfn is self.p:
                 self.drill.event('slip', self)
             if dfn is self.p and not self.demo:
@@ -411,6 +416,7 @@ class Match(MatchView):
             dfn.sdur = 0.14
             dfn.kb = 0.5
             att.add('blocked')
+            self.note('block', att, dfn)
             hx, hy = self.point(dfn, 'head')
             self.sparks(hx, hy, 4, [0xBFD7FF, 0xFFFFFF], 30)
             self.hitstop = 0.02
@@ -496,6 +502,7 @@ class Match(MatchView):
                 self.drill.event('land', self, kind=att.cur, dmg=dmg, tags=tags)
         if self.drill and dfn is self.p:
             self.drill.event('hit_taken', self, dmg=dmg)
+        self.note('land', att, dfn, head=head, counter=counter, guard=guarding)
         if counter:
             self.float_text("¡CONTRA!", hx, hy - 10, C_GOLD)
         elif side and not bonus:
@@ -1037,6 +1044,11 @@ class Match(MatchView):
             self.second_wind(f)
         if f.no_air > 0.85 and not self.versus:
             self.msg("¡SIN AIRE! Respira: aléjate y guarda energía", C_WARN, 1.2)
+
+    def note(self, name, att, dfn, **kw):
+        """Le cuenta al analista lo que pasó con un golpe."""
+        if self.analyst:
+            self.analyst.event(name, att, dfn, kind=att.cur, **kw)
 
     def locked_msg(self, a):
         name = PUNCHES[a]['name'] if a in PUNCHES else (FOOTWORK[a]['name'] if a in FOOTWORK else "la esquiva")
@@ -1583,6 +1595,8 @@ class Match(MatchView):
             else:
                 self.clock -= dt
             self.step(dt, inp)
+            if self.analyst:
+                self.analyst.update(dt)
             if self.phase == 'fight' and self.clock <= 0 and not self.training:
                 self.clock = 0.0
                 self.end_round()

@@ -173,6 +173,7 @@ class MatchView:
                     if dr + 1 + i < rows - HUD_BOT:
                         fr.text(cols - len(txt) - 2 if right else 2, dr + 1 + i, txt, col, None, True)
         self.draw_narrator(fr)
+        self.draw_analyst(fr)
         if self.training and self.drill and self.drill.visible:
             self.drill.draw(fr, self)
         elif self.training:
@@ -235,6 +236,20 @@ class MatchView:
         txt = f" “{line}” "
         col = 0xFFE9A8 if n.t > 0.6 else 0xA89A70
         fr.text(fr.cols // 2 - len(txt) // 2, HUD_TOP, txt, col, 0x1A1424, n.prio >= 3)
+
+    def draw_analyst(self, fr):
+        a = getattr(self, 'analyst', None)
+        if not a or a.line_t <= 0 or not a.line or self.phase not in ('fight', 'kd', 'foul'):
+            return
+        maxw = max(30, fr.cols - 40)
+        txt = f" ANÁLISIS ▸ {a.line} "
+        lines = [txt]
+        if len(txt) > maxw:
+            cut = txt.rfind(' ', 0, maxw)
+            lines = [txt[:cut] + " ", "  " + txt[cut + 1:]]
+        col = (0x9EF0C0 if a.good else 0x9ED8FF) if a.line_t > 1.0 else 0x6A8A9A
+        for i, l in enumerate(lines):
+            fr.text(fr.cols // 2 - len(lines[0]) // 2, HUD_TOP + 1 + i, l[:fr.cols], col, 0x0E1A22, i == 0)
 
     def draw_training_panel(self, fr):
         p, c = self.p, self.c
